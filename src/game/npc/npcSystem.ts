@@ -19,7 +19,7 @@ interface RoamingNpcEntity {
 
 /**
  * Non-interactive background pilgrims and visitors roaming permitted courtyard paths.
- * Strictly no conversations, menus, quests, or interaction triggers[span_35](start_span)[span_35](end_span)[span_36](start_span)[span_36](end_span)[span_37](start_span)[span_37](end_span).
+ * Strictly no conversations, menus, quests, or interaction triggers[span_11](start_span)[span_11](end_span)[span_12](start_span)[span_12](end_span)[span_13](start_span)[span_13](end_span).
  */
 export class RoamingNpcSystem {
   private npcs: RoamingNpcEntity[] = [];
@@ -34,8 +34,7 @@ export class RoamingNpcSystem {
 
   private collectPermittedWalkableCells(): void {
     const { walkableGrid, gridRows, gridCols, navCellSize } = this.layout;
-    // Keep NPCs comfortably within the main courtyard & arcade walkways, away from tight edges
-    const marginCells = 4;
+    const marginCells = 3;
     const minC = marginCells;
     const maxC = Math.max(minC + 1, gridCols - marginCells);
     const minR = marginCells;
@@ -46,8 +45,7 @@ export class RoamingNpcSystem {
         if (!walkableGrid[r]?.[c]) continue;
         const wx = c * navCellSize + navCellSize / 2;
         const wy = r * navCellSize + navCellSize / 2;
-        // Avoid spawning directly on top of player spawn point
-        if (Math.hypot(wx - this.layout.spawnX, wy - this.layout.spawnY) < 64) {
+        if (Math.hypot(wx - this.layout.spawnX, wy - this.layout.spawnY) < 56) {
           continue;
         }
         this.walkableCells.push({ col: c, row: r });
@@ -55,7 +53,7 @@ export class RoamingNpcSystem {
     }
   }
 
-  public spawnCrowd(count = 10): void {
+  public spawnCrowd(count = 26): void {
     if (this.walkableCells.length < 2) return;
 
     const presets: CharacterAppearanceConfig[] = [
@@ -64,7 +62,9 @@ export class RoamingNpcSystem {
       { gender: 'male', skinTone: 'brown', headwear: 'cap_or_scarf_soft', attireDetail: 'bordered' },
       { gender: 'female', skinTone: 'light', headwear: 'hood_or_shawl_gold', attireDetail: 'layered' },
       { gender: 'male', skinTone: 'light', headwear: 'natural', attireDetail: 'layered' },
-      { gender: 'female', skinTone: 'deep', headwear: 'cap_or_scarf_soft', attireDetail: 'classic' }
+      { gender: 'female', skinTone: 'deep', headwear: 'cap_or_scarf_soft', attireDetail: 'classic' },
+      { gender: 'male', skinTone: 'tan', headwear: 'hood_or_shawl_gold', attireDetail: 'classic' },
+      { gender: 'female', skinTone: 'olive', headwear: 'natural', attireDetail: 'bordered' }
     ];
 
     for (let i = 0; i < count; i++) {
@@ -74,7 +74,7 @@ export class RoamingNpcSystem {
       const x = cell.col * this.layout.navCellSize + this.layout.navCellSize / 2;
       const y = cell.row * this.layout.navCellSize + this.layout.navCellSize / 2;
       const preset = presets[i % presets.length];
-      const textures = generateCharacterSprites(this.scene, preset, `npc_${i}`);
+      const textures = generateCharacterSprites(this, preset, `npc_crowd_${i}`);
 
       const sprite = this.scene.add
         .sprite(x, y, textures.idleKey)
@@ -86,10 +86,10 @@ export class RoamingNpcSystem {
         sprite,
         textures,
         waypoints: [],
-        speed: 52 + (i % 4) * 10,
-        animTimer: 0,
-        stepToggle: false,
-        pauseTimer: 0.4 + (i % 3) * 0.5
+        speed: 48 + (i % 5) * 11,
+        animTimer: (i % 4) * 0.05,
+        stepToggle: i % 2 === 0,
+        pauseTimer: 0.25 + (i % 4) * 0.35
       };
 
       this.assignNewDestination(entity);
@@ -111,7 +111,7 @@ export class RoamingNpcSystem {
       }
 
       if (npc.waypoints.length === 0) {
-        npc.pauseTimer = 1.0 + Math.random() * 1.5;
+        npc.pauseTimer = 0.8 + Math.random() * 1.4;
         npc.sprite.setTexture(npc.textures.idleKey);
         continue;
       }
@@ -134,7 +134,7 @@ export class RoamingNpcSystem {
         npc.sprite.y += (dy / dist) * step;
 
         npc.animTimer += dt;
-        if (npc.animTimer >= 0.22) {
+        if (npc.animTimer >= 0.2) {
           npc.animTimer = 0;
           npc.stepToggle = !npc.stepToggle;
           npc.sprite.setTexture(
@@ -171,7 +171,6 @@ export class RoamingNpcSystem {
     }
 
     const path = findGridPath(this.layout.walkableGrid, start, goal);
-    // Keep NPC routes moderate so they wander naturally around the courtyard
-    npc.waypoints = gridPathToWorldWaypoints(path.slice(0, 28), cellSize);
+    npc.waypoints = gridPathToWorldWaypoints(path.slice(0, 32), cellSize);
   }
 }
