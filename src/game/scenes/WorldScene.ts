@@ -1,4 +1,3 @@
-// src/game/scenes/WorldScene.ts
 import Phaser from 'phaser';
 import { getStrings } from '../../i18n/strings';
 import {
@@ -7,10 +6,12 @@ import {
   WorldInteractionRecord
 } from '../../types/project';
 import { AmbientAudioSystem } from '../audio/ambientAudioSystem';
+import { CourtyardArtGenerator } from '../art/courtyardArtGenerator';
 import {
   DEFAULT_APPEARANCE,
   generateCharacterSprites
 } from '../character/characterAppearance';
+import { AmbientLifeSystem } from '../environment/ambientLifeSystem';
 import {
   computeLightingForHour,
   formatHourClock,
@@ -39,6 +40,7 @@ export class WorldScene extends Phaser.Scene {
   private targetMarker?: Phaser.GameObjects.Graphics;
   private lightingOverlay?: Phaser.GameObjects.Rectangle;
   private npcSystem?: RoamingNpcSystem;
+  private ambientLife?: AmbientLifeSystem;
   public readonly audioSystem = new AmbientAudioSystem();
 
   private waypoints: WorldPoint[] = [];
@@ -58,7 +60,7 @@ export class WorldScene extends Phaser.Scene {
   private lastPinchDistance = 0;
   private pointerDownPos: { x: number; y: number; time: number } | null = null;
   private readonly minZoom = 0.5;
-  private readonly maxZoom = 2.2;
+  private readonly maxZoom = 2.4;
 
   constructor() {
     super({ key: 'WorldScene' });
@@ -83,13 +85,16 @@ export class WorldScene extends Phaser.Scene {
       DEFAULT_APPEARANCE;
 
     this.cameras.main.setBounds(0, 0, this.layout.worldWidth, this.layout.worldHeight);
-    this.cameras.main.setZoom(0.85);
+    this.cameras.main.setZoom(0.9);
 
-    this.drawCourtyardWorld();
+    this.buildMicroPixelWorld(locale);
     this.targetMarker = this.add.graphics().setDepth(4);
 
     this.npcSystem = new RoamingNpcSystem(this, this.layout);
     this.npcSystem.spawnCrowd(22);
+
+    this.ambientLife = new AmbientLifeSystem(this, this.layout);
+    this.ambientLife.spawnAll();
 
     this.playerSprites = generateCharacterSprites(this, appearance, 'player_world');
     this.player = this.add
@@ -119,58 +124,33 @@ export class WorldScene extends Phaser.Scene {
       offToggle();
       this.cleanupInputHandlers();
       this.npcSystem?.destroy();
+      this.ambientLife?.destroy();
       this.audioSystem.destroy();
       EventBus.emit(GameEvents.NEARBY_INTERACTION_CHANGED, null);
     });
   }
 
-  private drawCourtyardWorld(): void {
-    const g = this.add.graphics().setDepth(0);
+  private buildMicroPixelWorld(locale: LocaleCode): void {
+    const groundKey = CourtyardArtGenerator.generateCourtyardGround(this, this.layout);
+    this.add.image(0, 0, groundKey).setOrigin(0, 0).setDepth(0);
 
-    // Marble courtyard floor tiles
-    const tileSize = 32;
-    for (let y = 0; y < this.layout.worldHeight; y += tileSize) {
-      for (let x = 0; x < this.layout.worldWidth; x += tileSize) {
-        const even = ((x / tileSize + y / tileSize) | 0) % 2 === 0;
-        g.fillStyle(even ? 0xeadcc7 : 0xe0ceb3, 1);
-        g.fillRect(x, y, tileSize, tileSize);
-      }
-    }
-
-    // Subtle circumambulation guide rings around Kaaba center
-    const centerX = this.layout.worldWidth / 2;
-    const centerY = 432;
-    g.lineStyle(1.5, 0xc9a86a, 0.45);
-    [130, 195, 260].forEach((r) => g.strokeCircle(centerX, centerY, r));
-
-    // Obstacles & station markers
     for (const obs of this.layout.obstacles) {
       if (obs.kind === 'kaaba') {
-        g.fillStyle(0x111827, 1);
-        g.fillRect(obs.x, obs.y, obs.w, obs.h);
-        g.lineStyle(2, 0xeab308, 0.9);
-        g.strokeRect(obs.x, obs.y, obs.w, obs.h);
-        // Gold band (Hizam)
-        g.fillStyle(0xfacc15, 0.95);
-        g.fillRect(obs.x, obs.y + 22, obs.w, 8);
-      } else if (obs.kind === 'arcade_wall') {
-        g.fillStyle(0x273549, 1);
-        g.fillRect(obs.x, obs.y, obs.w, obs.h);
-      } else if (obs.kind === 'column') {
-        g.fillStyle(0xcab596, 1);
-        g.fillRoundedRect(obs.x, obs.y, obs.w, obs.h, 5);
-        g.lineStyle(1.5, 0x786752, 0.7);
-        g.strokeRoundedRect(obs.x, obs.y, obs.w, obs.h, 5);
-      } else if (obs.kind === 'station_marker') {
-        g.fillStyle(0x0f172a, 0.88);
-        g.fillCircle(obs.x + obs.w / 2, obs.y + obs.h / 2, 18);
-        g.lineStyle(2, 0xfacc15, 0.9);
-        g.strokeCircle(obs.x + obs.w / 2, obs.y + obs.h / 2, 18);
+        const kaabaKey = CourtyardArtGenerator.generateKaabaTexture(this, obs.w, obs.h);
+        this.add
+          .image(obs.x + obs.w / 2, obs.y + obs.h / 2, kaabaKey)
+          .setOrigin(0.5, 0.5)
+          .setDepth(3);
+      } else {
+        const texKey = `mp_${obs.kind}_${obs.w}x${obs.h}`;
+        CourtyardArtGenerator.generateStructureTexture(this, obs.w, obs.h, obs.kind, texKey);
+        this.add
+          .image(obs.x + obs.w / 2, obs.y + obs.h / 2, texKey)
+          .setOrigin(0.5, 0.5)
+          .setDepth(obs.kind === 'station_marker' ? 2 : 1);
       }
     }
 
-    // Station labels in world
-    const locale = (this.game.registry.get('locale') as LocaleCode | undefined) ?? 'en';
     for (const st of this.layout.stations) {
       const label = locale === 'ar' ? st.display_name_ar : st.display_name_en;
       const txt = this.add
@@ -179,7 +159,7 @@ export class WorldScene extends Phaser.Scene {
           fontSize: '12px',
           fontStyle: '600',
           color: '#fef08a',
-          backgroundColor: 'rgba(11,19,32,0.82)',
+          backgroundColor: 'rgba(11,19,32,0.85)',
           padding: { x: 6, y: 3 }
         })
         .setOrigin(0.5)
@@ -193,6 +173,7 @@ export class WorldScene extends Phaser.Scene {
     const locale = (this.game.registry.get('locale') as LocaleCode | undefined) ?? 'en';
 
     this.npcSystem?.update(delta);
+    this.ambientLife?.update(delta);
     this.applyLighting(locale);
     this.updateNearbyStation();
 
@@ -312,7 +293,6 @@ export class WorldScene extends Phaser.Scene {
   private createHud(width: number, height: number, locale: LocaleCode): void {
     const strings = getStrings(locale);
 
-    // Top-left MENU button
     const menuW = 92;
     const topH = 44;
     const pad = 12;
@@ -338,7 +318,6 @@ export class WorldScene extends Phaser.Scene {
       EventBus.emit(GameEvents.RETURN_MENU);
     });
 
-    // Top-right Day/Night toggle + Makkah clock badge
     const toggleW = 64;
     const badgeW = Math.min(176, Math.max(122, width - pad * 3 - menuW - toggleW));
     const badgeX = width - pad - badgeW;
@@ -388,7 +367,6 @@ export class WorldScene extends Phaser.Scene {
     ).setDepth(21);
     this.applyLighting(locale);
 
-    // Bottom hint bar
     const hintW = Math.min(390, width - 24);
     const hintH = 38;
     const hintX = (width - hintW) / 2;
