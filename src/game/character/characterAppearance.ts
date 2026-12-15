@@ -1,16 +1,8 @@
 import Phaser from 'phaser';
-
-export type CharacterGender = 'male' | 'female';
-export type SkinToneId = 'light' | 'olive' | 'tan' | 'brown' | 'deep';
-export type HeadwearStyle = 'natural' | 'cap_or_scarf_soft' | 'hood_or_shawl_gold';
-export type AttireDetail = 'classic' | 'bordered' | 'layered';
-
-export interface CharacterAppearanceConfig {
-  gender: CharacterGender;
-  skinTone: SkinToneId;
-  headwear: HeadwearStyle;
-  attireDetail: AttireDetail;
-}
+import {
+  CharacterAppearanceConfig,
+  SkinToneId
+} from '../../types/project';
 
 export const DEFAULT_APPEARANCE: CharacterAppearanceConfig = {
   gender: 'male',
@@ -19,151 +11,85 @@ export const DEFAULT_APPEARANCE: CharacterAppearanceConfig = {
   attireDetail: 'classic'
 };
 
-export const SKIN_TONES: Record<
-  SkinToneId,
-  { base: string; shadow: string; highlight: string }
-> = {
-  light: { base: '#f0cbb0', shadow: '#cfa182', highlight: '#fae0cc' },
-  olive: { base: '#d9a679', shadow: '#b37e54', highlight: '#ebbf96' },
-  tan: { base: '#c28859', shadow: '#9c663c', highlight: '#d9a173' },
-  brown: { base: '#96613b', shadow: '#734627', highlight: '#b3784e' },
-  deep: { base: '#5c3a24', shadow: '#3d2516', highlight: '#784e33' }
+const SKIN_COLORS: Record<SkinToneId, number> = {
+  light: 0xf3d2b3,
+  olive: 0xd9a87c,
+  tan: 0xc28b5e,
+  brown: 0x8d5b38,
+  deep: 0x563520
 };
+
+export interface GeneratedCharacterSpriteKeys {
+  idleKey: string;
+  walkAKey: string;
+  walkBKey: string;
+}
 
 export function generateCharacterSprites(
   scene: Phaser.Scene,
   config: CharacterAppearanceConfig,
-  prefix = 'player_custom'
-): { idleKey: string; walkAKey: string; walkBKey: string } {
-  const signature = `${prefix}_${config.gender}_${config.skinTone}_${config.headwear}_${config.attireDetail}`;
-  const idleKey = `${signature}_idle`;
-  const walkAKey = `${signature}_walkA`;
-  const walkBKey = `${signature}_walkB`;
+  prefix: string
+): GeneratedCharacterSpriteKeys {
+  const idleKey = `${prefix}_idle`;
+  const walkAKey = `${prefix}_walkA`;
+  const walkBKey = `${prefix}_walkB`;
 
-  if (
-    scene.textures.exists(idleKey) &&
-    scene.textures.exists(walkAKey) &&
-    scene.textures.exists(walkBKey)
-  ) {
-    return { idleKey, walkAKey, walkBKey };
-  }
+  const frames: Array<{ key: string; leftLegDy: number; rightLegDy: number }> = [
+    { key: idleKey, leftLegDy: 0, rightLegDy: 0 },
+    { key: walkAKey, leftLegDy: -2, rightLegDy: 1 },
+    { key: walkBKey, leftLegDy: 1, rightLegDy: -2 }
+  ];
 
-  const drawFrame = (key: string, strideOffset: number, stepPhase: -1 | 0 | 1): void => {
-    const w = 24;
-    const h = 32;
-    const tex = scene.textures.createCanvas(key, w, h);
-    if (!tex) return;
+  const skin = SKIN_COLORS[config.skinTone];
+  const garmentPrimary = config.gender === 'male' ? 0xf8fafc : 0xf1f5f9;
+  const garmentAccent =
+    config.attireDetail === 'bordered'
+      ? 0xd4af37
+      : config.attireDetail === 'layered'
+        ? 0xe2e8f0
+        : 0xcbd5e1;
 
-    const ctx = tex.getContext();
-    ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, w, h);
+  for (const frame of frames) {
+    if (scene.textures.exists(frame.key)) continue;
 
-    const px = (x: number, y: number, pw: number, ph: number, color: string): void => {
-      ctx.fillStyle = color;
-      ctx.fillRect(Math.floor(x), Math.floor(y), Math.floor(pw), Math.floor(ph));
-    };
+    const g = scene.make.graphics({ x: 0, y: 0 }, false);
 
-    const skin = SKIN_TONES[config.skinTone] ?? SKIN_TONES.olive;
+    // Shadow
+    g.fillStyle(0x000000, 0.25);
+    g.fillEllipse(12, 27, 14, 5);
 
-    // Ground shadow
-    px(5, 28, 14, 3, 'rgba(11, 19, 32, 0.35)');
+    // Feet / legs
+    g.fillStyle(skin, 1);
+    g.fillRect(8, 21 + frame.leftLegDy, 3, 5);
+    g.fillRect(13, 21 + frame.rightLegDy, 3, 5);
 
-    const bobY = stepPhase === 0 ? 0 : -1;
+    // Garment body
+    g.fillStyle(garmentPrimary, 1);
+    g.fillRect(7, 11, 10, 11);
 
-    // Feet / sandals
-    const leftFootY = 27 + (stepPhase === -1 ? -1 : 0);
-    const rightFootY = 27 + (stepPhase === 1 ? -1 : 0);
-    px(8, leftFootY, 3, 2, skin.shadow);
-    px(13, rightFootY, 3, 2, skin.shadow);
-
-    // Legs
-    px(8, 22 + bobY, 3, 5, skin.base);
-    px(13, 22 + bobY, 3, 5, skin.base);
-
-    if (config.gender === 'male') {
-      // Two-piece white Ihram pilgrimage attire
-      // Upper draped cloth (Rida)
-      px(6, 12 + bobY, 12, 8, '#f8fafc');
-      px(7, 13 + bobY, 10, 6, '#ffffff');
-      px(6, 12 + bobY, 1, 8, '#cbd5e1');
-      px(17, 12 + bobY, 1, 8, '#cbd5e1');
-
-      // Lower wrapped cloth (Izar)
-      const izW = 12 + Math.abs(strideOffset);
-      const izX = 12 - Math.floor(izW / 2);
-      px(izX, 20 + bobY, izW, 5, '#f1f5f9');
-      px(izX + 1, 20 + bobY, izW - 2, 1, '#cbd5e1');
-
-      if (config.attireDetail === 'bordered') {
-        px(izX, 24 + bobY, izW, 1, '#94a3b8');
-      } else if (config.attireDetail === 'layered') {
-        px(7, 16 + bobY, 10, 1, '#e2e8f0');
-        px(izX, 22 + bobY, izW, 1, '#cbd5e1');
-      }
-
-      // Arms
-      px(5, 13 + bobY + (stepPhase === 1 ? -1 : 0), 2, 7, skin.base);
-      px(17, 13 + bobY + (stepPhase === -1 ? -1 : 0), 2, 7, skin.base);
-
-      // Head (male Ihram leaves head uncovered per standard two-piece Ihram look)
-      px(8, 4 + bobY, 8, 8, skin.base);
-      px(8, 4 + bobY, 2, 8, skin.highlight);
-      px(14, 4 + bobY, 2, 8, skin.shadow);
-
-      if (config.headwear === 'natural') {
-        px(8, 3 + bobY, 8, 2, '#2a2420');
-      } else if (config.headwear === 'cap_or_scarf_soft') {
-        px(8, 3 + bobY, 8, 2, '#3b332c');
-        px(10, 3 + bobY, 4, 1, '#52473d');
-      } else if (config.headwear === 'hood_or_shawl_gold') {
-        px(8, 3 + bobY, 8, 2, '#1f1b18');
-        px(11, 5 + bobY, 2, 5, '#4a3d31');
-      }
-    } else {
-      // Modest full-body pilgrimage clothing for female character
-      const robeW = 14 + Math.abs(strideOffset);
-      const robeX = 12 - Math.floor(robeW / 2);
-
-      // Modest full-length outer garment (white design choice)
-      px(robeX, 12 + bobY, robeW, 15, '#f8fafc');
-      px(robeX + 1, 13 + bobY, robeW - 2, 13, '#ffffff');
-      px(robeX, 12 + bobY, 1, 15, '#cbd5e1');
-      px(robeX + robeW - 1, 12 + bobY, 1, 15, '#cbd5e1');
-
-      if (config.attireDetail === 'bordered') {
-        px(robeX, 25 + bobY, robeW, 2, '#cbd5e1');
-      } else if (config.attireDetail === 'layered') {
-        px(robeX + 1, 18 + bobY, robeW - 2, 1, '#e2e8f0');
-        px(robeX, 25 + bobY, robeW, 2, '#cbd5e1');
-      }
-
-      // Face
-      px(9, 5 + bobY, 6, 6, skin.base);
-      px(9, 5 + bobY, 1, 6, skin.highlight);
-      px(14, 5 + bobY, 1, 6, skin.shadow);
-
-      // Modest head covering / hijab & shoulder drape
-      const scarfExtra = config.headwear === 'hood_or_shawl_gold' ? 2 : 0;
-      px(7 - scarfExtra, 3 + bobY, 10 + scarfExtra * 2, 3, '#f8fafc');
-      px(7 - scarfExtra, 5 + bobY, 2 + scarfExtra, 8, '#f1f5f9');
-      px(15, 5 + bobY, 2 + scarfExtra, 8, '#e2e8f0');
-      if (config.headwear === 'cap_or_scarf_soft') {
-        px(8, 3 + bobY, 8, 1, '#e2e8f0');
-      } else if (config.headwear === 'hood_or_shawl_gold') {
-        px(7 - scarfExtra, 12 + bobY, 10 + scarfExtra * 2, 1, '#d4af37');
-      }
+    if (config.attireDetail === 'bordered' || config.attireDetail === 'layered') {
+      g.fillStyle(garmentAccent, 1);
+      g.fillRect(7, 15, 10, 2);
     }
 
-    // Subtle eyes
-    px(10, 8 + bobY, 1, 1, '#1e293b');
-    px(13, 8 + bobY, 1, 1, '#1e293b');
+    // Head
+    g.fillStyle(skin, 1);
+    g.fillRect(8, 4, 8, 7);
 
-    tex.refresh();
-  };
+    // Modest headwear / cover options
+    if (config.headwear === 'cap_or_scarf_soft') {
+      g.fillStyle(config.gender === 'female' ? 0xf8fafc : 0xe2e8f0, 1);
+      g.fillRect(7, 3, 10, config.gender === 'female' ? 9 : 4);
+    } else if (config.headwear === 'hood_or_shawl_gold') {
+      g.fillStyle(0xf8fafc, 1);
+      g.fillRect(7, 3, 10, config.gender === 'female' ? 11 : 4);
+      g.fillStyle(0xd4af37, 1);
+      g.fillRect(7, 3, 10, 2);
+    }
 
-  drawFrame(idleKey, 0, 0);
-  drawFrame(walkAKey, 2, -1);
-  drawFrame(walkBKey, 2, 1);
+    g.generateTexture(frame.key, 24, 30);
+    g.destroy();
+  }
 
   return { idleKey, walkAKey, walkBKey };
 }
