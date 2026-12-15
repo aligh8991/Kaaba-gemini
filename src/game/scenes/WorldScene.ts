@@ -36,14 +36,20 @@ import { RoamingNpcSystem } from '../npc/npcSystem';
 const UI_FONT =
   '"Inter", "Noto Sans Arabic", system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
 
+export interface HudSnapshot {
+  isNight: boolean;
+  timeLabel: string;
+  isCourtyard: boolean;
+}
+
 export class WorldScene extends Phaser.Scene {
   private currentRoom: RoomId = 'courtyard';
   private layout!: WorldLayoutData;
   private worldContainer?: Phaser.GameObjects.Container;
+  private groundImage?: Phaser.GameObjects.Image;
   private player?: Phaser.GameObjects.Sprite;
   private playerSprites?: { idleKey: string; walkAKey: string; walkBKey: string };
   private targetMarker?: Phaser.GameObjects.Graphics;
-  private lightingOverlay?: Phaser.GameObjects.Rectangle;
   private warmLightsContainer?: Phaser.GameObjects.Container;
   private npcSystem?: RoamingNpcSystem;
   private ambientLife?: AmbientLifeSystem;
@@ -57,8 +63,6 @@ export class WorldScene extends Phaser.Scene {
 
   private useMakkahTime = true;
   private manualHour = 12;
-  private timeBadgeText?: Phaser.GameObjects.Text;
-  private dayNightText?: Phaser.GameObjects.Text;
   private activePrompt: NearbyPromptState | null = null;
 
   private activePointers = new Map<number, { x: number; y: number }>();
@@ -80,7 +84,6 @@ export class WorldScene extends Phaser.Scene {
     this.manualHour = getMakkahHourFloat();
     this.input.addPointer(2);
 
-    const { width, height } = this.scale;
     const locale = (this.game.registry.get('locale') as LocaleCode | undefined) ?? 'en';
     const appearance =
       (this.game.registry.get('appearance') as CharacterAppearanceConfig | undefined) ??
@@ -88,14 +91,7 @@ export class WorldScene extends Phaser.Scene {
 
     this.playerSprites = generateCharacterSprites(this, appearance, 'player_world');
 
-    this.lightingOverlay = this.add
-      .rectangle(0, 0, Math.max(width, 1200) * 2, Math.max(height, 1200) * 2, 0x060f26, 0)
-      .setOrigin(0, 0)
-      .setScrollFactor(0)
-      .setDepth(15);
-
     this.setupInputHandlers();
-    this.createHud(width, height, locale);
     this.loadRoom('courtyard', locale);
 
     const offToggle = EventBus.on(GameEvents.TOGGLE_DAY_NIGHT, () => {
@@ -120,6 +116,20 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
+  public getHudSnapshot(locale: LocaleCode): HudSnapshot {
+    const activeHour = this.useMakkahTime ? getMakkahHourFloat() : this.manualHour;
+    const state = computeLightingForHour(activeHour);
+    const strings = getStrings(locale);
+    const modeTag = this.useMakkahTime ? strings.makkahTimeLabel : strings.manualTimeLabel;
+    const phase = locale === 'ar' ? state.phaseLabelAr : state.phaseLabelEn;
+
+    return {
+      isNight: state.isNight,
+      timeLabel: `${modeTag} ${formatHourClock(activeHour)} • ${phase}`,
+      isCourtyard: this.currentRoom === 'courtyard'
+    };
+  }
+
   private teardownRoom(): void {
     this.waypoints = [];
     this.activePrompt = null;
@@ -134,6 +144,7 @@ export class WorldScene extends Phaser.Scene {
     this.warmLightsContainer = undefined;
     this.worldContainer?.destroy(true);
     this.worldContainer = undefined;
+    this.groundImage = undefined;
     this.player = undefined;
     this.targetMarker = undefined;
   }
@@ -184,18 +195,18 @@ export class WorldScene extends Phaser.Scene {
     this.npcSystem = new RoamingNpcSystem(this, this.layout);
     this.npcSystem.spawnCrowd(roomId === 'courtyard' ? 22 : 6, this.worldContainer);
 
-    this.applyLighting(locale);
+    this.applyLighting();
   }
 
   private createWarmPoolGraphics(x: number, y: number, radius: number): Phaser.GameObjects.Graphics {
     const g = this.add.graphics().setPosition(x, y);
     g.setBlendMode(Phaser.BlendModes.ADD);
-    g.fillStyle(0xf59e0b, 0.08);
+    g.fillStyle(0xf59e0b, 0.11);
     g.fillCircle(0, 0, radius);
-    g.fillStyle(0xfbbf24, 0.11);
-    g.fillCircle(0, 0, Math.round(radius * 0.68));
-    g.fillStyle(0xfef08a, 0.14);
-    g.fillCircle(0, 0, Math.round(radius * 0.38));
+    g.fillStyle(0xfbbf24, 0.15);
+    g.fillCircle(0, 0, Math.round(radius * 0.65));
+    g.fillStyle(0xfef08a, 0.2);
+    g.fillCircle(0, 0, Math.round(radius * 0.34));
     return g;
   }
 
@@ -208,14 +219,14 @@ export class WorldScene extends Phaser.Scene {
         this.createWarmPoolGraphics(
           kaabaObs.x + kaabaObs.w / 2,
           kaabaObs.y + kaabaObs.h / 2,
-          150
+          155
         )
       );
     }
 
     for (const bldg of this.layout.buildings) {
       this.warmLightsContainer.add(
-        this.createWarmPoolGraphics(bldg.doorX, bldg.doorY, 64)
+        this.createWarmPoolGraphics(bldg.doorX, bldg.doorY, 68)
       );
     }
   }
@@ -223,7 +234,7 @@ export class WorldScene extends Phaser.Scene {
   private buildWarmInteriorLights(roomId: Exclude<RoomId, 'courtyard'>): void {
     if (!this.warmLightsContainer) return;
     for (const st of INTERIOR_STATIONS[roomId]) {
-      this.warmLightsContainer.add(this.createWarmPoolGraphics(st.x, st.y, 62));
+      this.warmLightsContainer.add(this.createWarmPoolGraphics(st.x, st.y, 64));
     }
   }
 
@@ -241,7 +252,8 @@ export class WorldScene extends Phaser.Scene {
       kaabaCx,
       kaabaCy
     );
-    this.worldContainer.add(this.add.image(0, 0, groundKey).setOrigin(0, 0).setDepth(0));
+    this.groundImage = this.add.image(0, 0, groundKey).setOrigin(0, 0).setDepth(0);
+    this.worldContainer.add(this.groundImage);
 
     for (const obs of this.layout.obstacles) {
       if (obs.kind === 'kaaba') {
@@ -311,7 +323,8 @@ export class WorldScene extends Phaser.Scene {
       this.layout.spawnX,
       this.layout.spawnY + 12
     );
-    this.worldContainer.add(this.add.image(0, 0, roomKey).setOrigin(0, 0).setDepth(0));
+    this.groundImage = this.add.image(0, 0, roomKey).setOrigin(0, 0).setDepth(0);
+    this.worldContainer.add(this.groundImage);
 
     for (const st of stations) {
       const label = locale === 'ar' ? st.title_ar : st.title_en;
@@ -348,11 +361,10 @@ export class WorldScene extends Phaser.Scene {
 
   public update(_time: number, delta: number): void {
     const dtSeconds = delta / 1000;
-    const locale = (this.game.registry.get('locale') as LocaleCode | undefined) ?? 'en';
 
     this.npcSystem?.update(delta);
     this.ambientLife?.update(delta);
-    this.applyLighting(locale);
+    this.applyLighting();
     this.updateNearbyPrompt();
 
     if (!this.player || !this.playerSprites) return;
@@ -478,148 +490,28 @@ export class WorldScene extends Phaser.Scene {
     const currentlyNight = computeLightingForHour(activeHour).isNight;
     this.useMakkahTime = false;
     this.manualHour = currentlyNight ? 12.0 : 22.5;
-    this.applyLighting(locale);
+    this.applyLighting();
+    void locale;
   }
 
-  private applyLighting(locale: LocaleCode): void {
+  private applyLighting(): void {
     const activeHour = this.useMakkahTime ? getMakkahHourFloat() : this.manualHour;
     const state = computeLightingForHour(activeHour);
-    const strings = getStrings(locale);
 
-    if (this.lightingOverlay) {
-      const alpha =
-        this.currentRoom === 'courtyard' ? state.overlayAlpha * 0.65 : state.overlayAlpha * 0.3;
-      this.lightingOverlay.setFillStyle(state.overlayColor, alpha);
+    // Modulate ground tint directly instead of drawing a rectangular gray overlay sheet
+    if (this.groundImage) {
+      if (state.isNight) {
+        this.groundImage.setTint(0x4f6ba8);
+      } else if (state.overlayColor === 0xd97706 || state.overlayColor === 0xb45309) {
+        this.groundImage.setTint(0xf5cfa0);
+      } else {
+        this.groundImage.clearTint();
+      }
     }
 
     if (this.warmLightsContainer) {
       this.warmLightsContainer.setAlpha(state.warmGlowAlpha);
     }
-
-    if (this.timeBadgeText) {
-      const modeTag = this.useMakkahTime ? strings.makkahTimeLabel : strings.manualTimeLabel;
-      const phase = locale === 'ar' ? state.phaseLabelAr : state.phaseLabelEn;
-      this.timeBadgeText.setText(`${modeTag} ${formatHourClock(activeHour)} • ${phase}`);
-    }
-
-    if (this.dayNightText) {
-      this.dayNightText.setText(state.isNight ? strings.dayLabel : strings.nightLabel);
-    }
-  }
-
-  private makeHudLabel(
-    x: number,
-    y: number,
-    text: string,
-    fontSize: number,
-    color = '#f8fafc'
-  ): Phaser.GameObjects.Text {
-    const t = this.add
-      .text(x, y, text, {
-        fontFamily: UI_FONT,
-        fontSize: `${fontSize}px`,
-        fontStyle: '700',
-        color
-      })
-      .setOrigin(0.5)
-      .setScrollFactor(0);
-    t.setResolution(Math.max(2, window.devicePixelRatio || 2));
-    return t;
-  }
-
-  private createHud(width: number, height: number, locale: LocaleCode): void {
-    const strings = getStrings(locale);
-
-    const pad = 10;
-    const topH = 40;
-    const menuW = 74;
-
-    const menuBg = this.add.graphics().setScrollFactor(0).setDepth(20);
-    menuBg.fillStyle(0x060f26, 0.96);
-    menuBg.fillRoundedRect(pad, pad, menuW, topH, 10);
-    menuBg.lineStyle(1.5, 0xfacc15, 0.85);
-    menuBg.strokeRoundedRect(pad, pad, menuW, topH, 10);
-
-    this.makeHudLabel(pad + menuW / 2, pad + topH / 2, strings.menuButton, 12, '#facc15').setDepth(21);
-
-    const menuHit = this.add
-      .zone(pad + menuW / 2, pad + topH / 2, menuW, topH)
-      .setScrollFactor(0)
-      .setDepth(22)
-      .setInteractive({ useHandCursor: true });
-
-    menuHit.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
-      ev.stopPropagation();
-    });
-    menuHit.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
-      ev.stopPropagation();
-      EventBus.emit(GameEvents.RETURN_MENU);
-    });
-
-    const toggleW = 54;
-    const gap = 6;
-    const badgeW = Math.min(186, Math.max(124, width - pad * 3 - menuW - toggleW - gap));
-    const badgeX = width - pad - badgeW;
-    const toggleX = badgeX - gap - toggleW;
-
-    const toggleBg = this.add.graphics().setScrollFactor(0).setDepth(20);
-    toggleBg.fillStyle(0x13264f, 0.96);
-    toggleBg.fillRoundedRect(toggleX, pad, toggleW, topH, 10);
-    toggleBg.lineStyle(1.5, 0xfacc15, 0.8);
-    toggleBg.strokeRoundedRect(toggleX, pad, toggleW, topH, 10);
-
-    this.dayNightText = this.makeHudLabel(
-      toggleX + toggleW / 2,
-      pad + topH / 2,
-      strings.nightLabel,
-      11,
-      '#fde047'
-    ).setDepth(21);
-
-    const toggleHit = this.add
-      .zone(toggleX + toggleW / 2, pad + topH / 2, toggleW, topH)
-      .setScrollFactor(0)
-      .setDepth(22)
-      .setInteractive({ useHandCursor: true });
-
-    toggleHit.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
-      ev.stopPropagation();
-      this.audioSystem.unlock();
-    });
-    toggleHit.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
-      ev.stopPropagation();
-      this.toggleDayNight(locale);
-    });
-
-    const badgeBg = this.add.graphics().setScrollFactor(0).setDepth(20);
-    badgeBg.fillStyle(0x060f26, 0.96);
-    badgeBg.fillRoundedRect(badgeX, pad, badgeW, topH, 10);
-    badgeBg.lineStyle(1.5, 0xd4af37, 0.75);
-    badgeBg.strokeRoundedRect(badgeX, pad, badgeW, topH, 10);
-
-    this.timeBadgeText = this.makeHudLabel(
-      badgeX + badgeW / 2,
-      pad + topH / 2,
-      '',
-      11,
-      '#f8fafc'
-    ).setDepth(21);
-    this.applyLighting(locale);
-
-    const hintW = Math.min(390, width - 24);
-    const hintH = 34;
-    const hintX = (width - hintW) / 2;
-    const hintY = height - hintH - 12;
-
-    const hintBg = this.add.graphics().setScrollFactor(0).setDepth(20);
-    hintBg.fillStyle(0x060f26, 0.94);
-    hintBg.fillRoundedRect(hintX, hintY, hintW, hintH, 10);
-    hintBg.lineStyle(1.5, 0xd4af37, 0.6);
-    hintBg.strokeRoundedRect(hintX, hintY, hintW, hintH, 10);
-
-    const hintStr =
-      this.currentRoom === 'courtyard' ? strings.courtyardHint : strings.interiorHint;
-    this.makeHudLabel(width / 2, hintY + hintH / 2, hintStr, 11, '#f8fafc').setDepth(21);
   }
 
   private setupInputHandlers(): void {
