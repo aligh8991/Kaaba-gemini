@@ -11,16 +11,19 @@ function hash2d(x: number, y: number): number {
 export class CourtyardArtGenerator {
   /**
    * Generates a high-density pixel-buffer Mataf courtyard floor
-   * with warm cream marble slabs, subtle grain, and concentric Tawaf guide rings.
+   * with warm cream marble slabs, mineral grain, concentric Tawaf rings,
+   * and a golden Tawaf start alignment line from the Black Stone corner.
    */
   public static generateCourtyardGround(
     scene: Phaser.Scene,
     worldWidth: number,
     worldHeight: number,
     kaabaCenterX: number,
-    kaabaCenterY: number
+    kaabaCenterY: number,
+    kaabaW = 128,
+    kaabaH = 112
   ): string {
-    const key = 'mp_courtyard_px_v4';
+    const key = 'mp_courtyard_px_v5';
     if (scene.textures.exists(key)) return key;
 
     const canvasTex = scene.textures.createCanvas(key, worldWidth, worldHeight);
@@ -34,6 +37,8 @@ export class CourtyardArtGenerator {
 
     const slab = 24;
     const rings = [126, 192, 258, 324];
+    const blackStoneX = kaabaCenterX + Math.floor(kaabaW / 2) - 10;
+    const blackStoneY = kaabaCenterY + Math.floor(kaabaH / 2) - 10;
 
     for (let y = 0; y < worldHeight; y++) {
       const slabY = Math.floor(y / slab);
@@ -70,6 +75,22 @@ export class CourtyardArtGenerator {
           b = Math.max(0, b - 6);
         }
 
+        // Tawaf start alignment line radiating outward from Black Stone corner
+        const vx = x - blackStoneX;
+        const vy = y - blackStoneY;
+        const diagDist = Math.hypot(vx, vy);
+        if (
+          vx > 0 &&
+          vy > 0 &&
+          diagDist > 12 &&
+          diagDist < 340 &&
+          Math.abs(vx - vy) < 1.35
+        ) {
+          r = 186;
+          g = 138;
+          b = 38;
+        }
+
         const dxK = x - kaabaCenterX;
         const dist = Math.hypot(dxK, dyK);
         for (const rad of rings) {
@@ -98,7 +119,7 @@ export class CourtyardArtGenerator {
 
   /**
    * Generates a multi-thousand-pixel shaded Kaaba texture with Kiswah weave,
-   * gold Hizam band, and gold door.
+   * gold Hizam band, gold door, and Black Stone corner accent.
    */
   public static generateKaabaTexture(
     scene: Phaser.Scene,
@@ -129,6 +150,10 @@ export class CourtyardArtGenerator {
     const doorW = 14;
     const doorH = 26;
 
+    // Black Stone (al-Hajar al-Aswad) at bottom-right corner of Kaaba
+    const bsX = bx + bw - 5;
+    const bsY = by + bh - 12;
+
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const idx = (y * width + x) * 4;
@@ -143,6 +168,16 @@ export class CourtyardArtGenerator {
 
         if (x < bx || x >= bx + bw || y < by || y >= by + bh) {
           data[idx + 3] = 0;
+          continue;
+        }
+
+        // Black Stone silver-framed highlight
+        if (x >= bsX && x < bsX + 4 && y >= bsY && y < bsY + 7) {
+          const isRim = x === bsX + 3 || y === bsY || y === bsY + 6;
+          data[idx] = isRim ? 210 : 32;
+          data[idx + 1] = isRim ? 215 : 32;
+          data[idx + 2] = isRim ? 224 : 36;
+          data[idx + 3] = 255;
           continue;
         }
 
@@ -236,6 +271,65 @@ export class CourtyardArtGenerator {
   }
 
   /**
+   * Generates Hijr Ismail (Hatim) semicircular/curved marble wall texture.
+   */
+  public static generateHijrIsmailTexture(
+    scene: Phaser.Scene,
+    width = 22,
+    height = 84
+  ): string {
+    const key = `mp_hijr_px_${width}x${height}`;
+    if (scene.textures.exists(key)) return key;
+
+    const g = scene.make.graphics({ x: 0, y: 0 }, false);
+    g.fillStyle(0x3b2f1e, 0.22);
+    g.fillRoundedRect(3, 4, width - 3, height - 3, 9);
+
+    g.fillStyle(0xf6efe2, 1);
+    g.fillRoundedRect(0, 0, width - 3, height - 3, 9);
+
+    g.lineStyle(2, 0xc4a972, 0.9);
+    g.strokeRoundedRect(1, 1, width - 5, height - 5, 8);
+
+    // Subtle marble inlay strip
+    g.fillStyle(0xd4af37, 0.65);
+    g.fillRect(Math.floor((width - 3) / 2) - 1, 8, 2, height - 19);
+
+    g.generateTexture(key, width, height);
+    g.destroy();
+    return key;
+  }
+
+  /**
+   * Generates Maqam Ibrahim enclosed golden/brass landmark texture.
+   */
+  public static generateMaqamIbrahimTexture(
+    scene: Phaser.Scene,
+    width = 24,
+    height = 26
+  ): string {
+    const key = `mp_maqam_px_${width}x${height}`;
+    if (scene.textures.exists(key)) return key;
+
+    const g = scene.make.graphics({ x: 0, y: 0 }, false);
+    g.fillStyle(0x3b2f1e, 0.24);
+    g.fillRoundedRect(3, 3, width - 3, height - 3, 4);
+
+    g.fillStyle(0x28382e, 1);
+    g.fillRoundedRect(0, 0, width - 3, height - 3, 4);
+
+    g.lineStyle(2, 0xfacc15, 0.95);
+    g.strokeRoundedRect(1, 1, width - 5, height - 5, 3);
+
+    g.fillStyle(0xfef08a, 0.85);
+    g.fillRect(6, 6, width - 15, height - 15);
+
+    g.generateTexture(key, width, height);
+    g.destroy();
+    return key;
+  }
+
+  /**
    * Generates a 2.5D-shaded pixel building with a pitched/stepped roof,
    * front stone facade wall, arched windows/doorway, and entrance steps.
    */
@@ -309,7 +403,6 @@ export class CourtyardArtGenerator {
       for (let x = 0; x < bldg.w; x++) {
         const idx = (y * bldg.w + x) * 4;
 
-        // Ground shadow on right & bottom
         if (x >= 8 && y >= 10 && (x >= bodyW || y >= bodyH)) {
           data[idx] = 52;
           data[idx + 1] = 41;
@@ -323,7 +416,6 @@ export class CourtyardArtGenerator {
           continue;
         }
 
-        // Front entrance steps
         if (y >= facadeBottom - 6 && Math.abs(x - doorCenterX) <= 18) {
           const stepTone = y >= facadeBottom - 3 ? 214 : 238;
           data[idx] = stepTone;
@@ -333,18 +425,15 @@ export class CourtyardArtGenerator {
           continue;
         }
 
-        // Front stone facade wall (lower 2.5D face)
         if (y >= facadeTop) {
           let [r, g, b] = theme.facade;
 
-          // Subtle stone course lines
           if (y === facadeTop || (y - facadeTop) % 10 === 0) {
             r -= 24;
             g -= 22;
             b -= 20;
           }
 
-          // Arched doorway in center
           const dxDoor = Math.abs(x - doorCenterX);
           const dyDoor = y - (facadeTop + 8);
           if (dxDoor <= 10 && y >= facadeTop + 8 && y < facadeBottom - 6) {
@@ -360,7 +449,6 @@ export class CourtyardArtGenerator {
               }
             }
           } else {
-            // Side arched windows
             for (const wx of [doorCenterX - 44, doorCenterX + 44]) {
               if (
                 wx > 12 &&
@@ -394,14 +482,12 @@ export class CourtyardArtGenerator {
           continue;
         }
 
-        // Upper 2.5D roof with parapet & gold trim
         const isParapet = x < 3 || y < 3 || x >= bodyW - 3 || y === roofH - 1;
         let [r, g, b] = y < roofH * 0.65 ? theme.roofTop : theme.roofShade;
 
         if (isParapet) {
           [r, g, b] = theme.trim;
         } else {
-          // Ribbed roof tiles
           if (x % 12 === 0 || y % 8 === 0) {
             r = Math.max(0, r - 10);
             g = Math.max(0, g - 10);
