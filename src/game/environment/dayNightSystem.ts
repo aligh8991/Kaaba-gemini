@@ -1,9 +1,11 @@
 export interface LightingState {
   phaseLabelEn: string;
   phaseLabelAr: string;
+  /** Deep indigo at night or warm amber at dawn/sunset; never flat gray */
   overlayColor: number;
   overlayAlpha: number;
   isNight: boolean;
+  warmGlowAlpha: number;
 }
 
 /**
@@ -28,8 +30,10 @@ export function formatHourClock(hourFloat: number): string {
 }
 
 /**
- * Uses warm amber/gold at dawn/sunset and deep midnight-indigo at night
- * rather than a flat gray screen wash.
+ * Computes rich atmospheric lighting:
+ * - Dawn / Sunset: warm golden-amber glow
+ * - Day: bright natural marble clarity
+ * - Night: deep midnight-indigo mood paired with warm golden courtyard light pools
  */
 export function computeLightingForHour(hourFloat: number): LightingState {
   const h = ((hourFloat % 24) + 24) % 24;
@@ -38,9 +42,10 @@ export function computeLightingForHour(hourFloat: number): LightingState {
     return {
       phaseLabelEn: 'Dawn',
       phaseLabelAr: 'الفجر',
-      overlayColor: 0xf59e0b,
-      overlayAlpha: 0.11,
-      isNight: false
+      overlayColor: 0xd97706,
+      overlayAlpha: 0.12,
+      isNight: false,
+      warmGlowAlpha: 0.25
     };
   }
   if (h >= 7.5 && h < 16.5) {
@@ -49,23 +54,26 @@ export function computeLightingForHour(hourFloat: number): LightingState {
       phaseLabelAr: 'النهار',
       overlayColor: 0xfffbeb,
       overlayAlpha: 0.0,
-      isNight: false
+      isNight: false,
+      warmGlowAlpha: 0.06
     };
   }
   if (h >= 16.5 && h < 18.5) {
     return {
       phaseLabelEn: 'Sunset',
       phaseLabelAr: 'الغروب',
-      overlayColor: 0xd97706,
-      overlayAlpha: 0.15,
-      isNight: false
+      overlayColor: 0xb45309,
+      overlayAlpha: 0.16,
+      isNight: false,
+      warmGlowAlpha: 0.32
     };
   }
   return {
     phaseLabelEn: 'Night',
     phaseLabelAr: 'الليل',
-    overlayColor: 0x071024,
-    overlayAlpha: 0.28,
-    isNight: true
+    overlayColor: 0x060f26,
+    overlayAlpha: 0.34,
+    isNight: true,
+    warmGlowAlpha: 0.52
   };
 }
