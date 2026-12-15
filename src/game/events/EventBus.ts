@@ -1,8 +1,9 @@
 import {
-  ActivePanelId,
+  ActiveOverlayId,
   CharacterAppearanceConfig,
+  EducationalModuleId,
   LocaleCode,
-  WorldInteractionRecord
+  NearbyPromptState
 } from '../../types/project';
 
 type EventHandler<T = unknown> = (payload: T) => void;
@@ -10,24 +11,22 @@ type EventHandler<T = unknown> = (payload: T) => void;
 export const GameEvents = {
   LOCALE_CHANGED: 'locale:changed',
   APPEARANCE_CHANGED: 'appearance:changed',
-  START_WORLD: 'world:start',
   RETURN_MENU: 'world:return_menu',
-  NEARBY_INTERACTION_CHANGED: 'world:nearby_interaction',
-  INTERACTION_ACTIVATED: 'world:interaction_activated',
+  NEARBY_PROMPT_CHANGED: 'world:nearby_prompt',
+  ACTIVATE_PROMPT: 'world:activate_prompt',
+  OPEN_MODULE: 'ui:open_module',
   PANEL_REQUESTED: 'ui:panel_requested',
-  PANEL_CLOSED: 'ui:panel_closed',
   TOGGLE_DAY_NIGHT: 'world:toggle_day_night'
 } as const;
 
 export interface PayloadMap {
   [GameEvents.LOCALE_CHANGED]: LocaleCode;
   [GameEvents.APPEARANCE_CHANGED]: CharacterAppearanceConfig;
-  [GameEvents.START_WORLD]: undefined;
   [GameEvents.RETURN_MENU]: undefined;
-  [GameEvents.NEARBY_INTERACTION_CHANGED]: WorldInteractionRecord | null;
-  [GameEvents.INTERACTION_ACTIVATED]: WorldInteractionRecord;
-  [GameEvents.PANEL_REQUESTED]: ActivePanelId;
-  [GameEvents.PANEL_CLOSED]: undefined;
+  [GameEvents.NEARBY_PROMPT_CHANGED]: NearbyPromptState | null;
+  [GameEvents.ACTIVATE_PROMPT]: undefined;
+  [GameEvents.OPEN_MODULE]: EducationalModuleId;
+  [GameEvents.PANEL_REQUESTED]: ActiveOverlayId;
   [GameEvents.TOGGLE_DAY_NIGHT]: undefined;
 }
 
