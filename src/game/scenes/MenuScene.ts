@@ -11,6 +11,8 @@ import {
 } from '../character/characterAppearance';
 import { EventBus, GameEvents } from '../events/EventBus';
 
+const UI_FONT = '"Segoe UI", Roboto, "Noto Sans Arabic", "Noto Naskh Arabic", Arial, sans-serif';
+
 export class MenuScene extends Phaser.Scene {
   constructor() {
     super({ key: 'MenuScene' });
@@ -62,34 +64,37 @@ export class MenuScene extends Phaser.Scene {
 
     this.cameras.main.setBackgroundColor('#0b1320');
 
-    const panelW = Math.min(460, width - 28);
-    const panelH = Math.min(880, height - 28);
+    const panelW = Math.min(480, width - 24);
+    const panelH = Math.min(900, height - 24);
     const panelX = (width - panelW) / 2;
     const panelY = (height - panelH) / 2;
 
     const frame = this.add.graphics();
-    frame.fillStyle(0x132033, 0.94);
+    frame.fillStyle(0x132033, 0.96);
     frame.fillRoundedRect(panelX, panelY, panelW, panelH, 18);
-    frame.lineStyle(1.5, 0xd4af37, 0.35);
+    frame.lineStyle(2, 0xeab308, 0.45);
     frame.strokeRoundedRect(panelX, panelY, panelW, panelH, 18);
 
     // Language toggle button
-    const langBtnW = 104;
-    const langBtnH = 36;
+    const langBtnW = 114;
+    const langBtnH = 40;
     const langBtnX = isRtl ? panelX + 16 : panelX + panelW - langBtnW - 16;
     const langBtnY = panelY + 14;
 
     const langBg = this.add.graphics();
     langBg.fillStyle(0x1e314d, 1);
     langBg.fillRoundedRect(langBtnX, langBtnY, langBtnW, langBtnH, 8);
-    langBg.lineStyle(1, 0xd4af37, 0.5);
+    langBg.lineStyle(1.5, 0xeab308, 0.65);
     langBg.strokeRoundedRect(langBtnX, langBtnY, langBtnW, langBtnH, 8);
 
     this.add
       .text(langBtnX + langBtnW / 2, langBtnY + langBtnH / 2, strings.languageButton, {
-        fontSize: '13px',
+        fontFamily: UI_FONT,
+        fontSize: '15px',
         fontStyle: 'bold',
-        color: '#f8fafc'
+        color: '#ffffff',
+        stroke: '#0b1320',
+        strokeThickness: 2
       })
       .setOrigin(0.5);
 
@@ -105,30 +110,37 @@ export class MenuScene extends Phaser.Scene {
       this.handleResize();
     });
 
-    // Title
+    // Title & subtitle
     this.add
-      .text(width / 2, panelY + 64, strings.appTitle, {
-        fontSize: '24px',
+      .text(width / 2, panelY + 66, strings.appTitle, {
+        fontFamily: UI_FONT,
+        fontSize: '28px',
         fontStyle: 'bold',
-        color: '#e5c158',
+        color: '#facc15',
+        stroke: '#090f1a',
+        strokeThickness: 3,
         align: 'center'
       })
       .setOrigin(0.5);
 
     this.add
-      .text(width / 2, panelY + 90, strings.subtitle, {
-        fontSize: '13px',
-        color: '#cbd5e1',
+      .text(width / 2, panelY + 96, strings.subtitle, {
+        fontFamily: UI_FONT,
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: '#f1f5f9',
+        stroke: '#090f1a',
+        strokeThickness: 2,
         align: 'center'
       })
       .setOrigin(0.5);
 
     // Character preview box
-    const previewY = panelY + 150;
+    const previewY = panelY + 158;
     const sprites = generateCharacterSprites(this, appearance, 'preview');
     const previewSprite = this.add
       .sprite(width / 2, previewY, sprites.idleKey)
-      .setScale(3)
+      .setScale(3.2)
       .setOrigin(0.5, 0.65);
 
     let animStep = 0;
@@ -142,19 +154,20 @@ export class MenuScene extends Phaser.Scene {
       }
     });
 
-    // Customization rows
-    let rowY = panelY + 215;
-    const rowGap = 54;
+    let rowY = panelY + 225;
+    const rowGap = 62;
 
     // 1. Gender
     this.add
-      .text(width / 2, rowY - 12, strings.genderLabel, {
-        fontSize: '12px',
-        color: '#94a3b8'
+      .text(width / 2, rowY - 14, strings.genderLabel, {
+        fontFamily: UI_FONT,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#e2e8f0'
       })
       .setOrigin(0.5);
 
-    this.createOptionButtons(width / 2, rowY + 8, [
+    this.createOptionButtons(width / 2, rowY + 10, [
       {
         label: strings.maleLabel,
         active: appearance.gender === 'male',
@@ -170,39 +183,45 @@ export class MenuScene extends Phaser.Scene {
 
     // 2. Skin Tone
     this.add
-      .text(width / 2, rowY - 12, strings.skinLabel, {
-        fontSize: '12px',
-        color: '#94a3b8'
+      .text(width / 2, rowY - 14, strings.skinLabel, {
+        fontFamily: UI_FONT,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#e2e8f0'
       })
       .setOrigin(0.5);
 
     const skinIds: SkinToneId[] = ['light', 'olive', 'tan', 'brown', 'deep'];
-    const swatchGap = 44;
+    const swatchGap = 48;
     const startSwatchX = width / 2 - ((skinIds.length - 1) * swatchGap) / 2;
     skinIds.forEach((sid, idx) => {
       const sx = startSwatchX + idx * swatchGap;
-      const sy = rowY + 8;
+      const sy = rowY + 10;
       const isSelected = appearance.skinTone === sid;
       const hexNum = Number.parseInt(SKIN_TONES[sid].base.replace('#', ''), 16);
 
       const g = this.add.graphics();
       g.fillStyle(hexNum, 1);
-      g.fillCircle(sx, sy, 13);
+      g.fillCircle(sx, sy, 14);
+      g.lineStyle(1.5, 0xffffff, 0.5);
+      g.strokeCircle(sx, sy, 14);
       if (isSelected) {
-        g.lineStyle(2.5, 0xe5c158, 1);
-        g.strokeCircle(sx, sy, 16);
+        g.lineStyle(3, 0xfacc15, 1);
+        g.strokeCircle(sx, sy, 18);
       }
 
-      const hit = this.add.zone(sx, sy, 32, 32).setInteractive({ useHandCursor: true });
+      const hit = this.add.zone(sx, sy, 36, 36).setInteractive({ useHandCursor: true });
       hit.on('pointerup', () => this.updateAppearance({ skinTone: sid }));
     });
     rowY += rowGap;
 
     // 3. Headwear / Cover style
     this.add
-      .text(width / 2, rowY - 12, strings.headwearLabel, {
-        fontSize: '12px',
-        color: '#94a3b8'
+      .text(width / 2, rowY - 14, strings.headwearLabel, {
+        fontFamily: UI_FONT,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#e2e8f0'
       })
       .setOrigin(0.5);
 
@@ -213,21 +232,23 @@ export class MenuScene extends Phaser.Scene {
     ];
     this.createOptionButtons(
       width / 2,
-      rowY + 8,
+      rowY + 10,
       headwearOptions.map((opt) => ({
         label: opt.label,
         active: appearance.headwear === opt.id,
         onClick: () => this.updateAppearance({ headwear: opt.id })
       })),
-      92
+      102
     );
     rowY += rowGap;
 
     // 4. Attire detail style
     this.add
-      .text(width / 2, rowY - 12, strings.attireLabel, {
-        fontSize: '12px',
-        color: '#94a3b8'
+      .text(width / 2, rowY - 14, strings.attireLabel, {
+        fontFamily: UI_FONT,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#e2e8f0'
       })
       .setOrigin(0.5);
 
@@ -238,28 +259,29 @@ export class MenuScene extends Phaser.Scene {
     ];
     this.createOptionButtons(
       width / 2,
-      rowY + 8,
+      rowY + 10,
       attireOptions.map((opt) => ({
         label: opt.label,
         active: appearance.attireDetail === opt.id,
         onClick: () => this.updateAppearance({ attireDetail: opt.id })
       })),
-      92
+      102
     );
 
     // Primary enter button
-    const ctaW = Math.min(280, panelW - 48);
-    const ctaH = 48;
+    const ctaW = Math.min(310, panelW - 44);
+    const ctaH = 54;
     const ctaX = (width - ctaW) / 2;
-    const ctaY = panelY + panelH - 68;
+    const ctaY = panelY + panelH - 74;
 
     const ctaBg = this.add.graphics();
-    ctaBg.fillStyle(0xd4af37, 1);
+    ctaBg.fillStyle(0xeab308, 1);
     ctaBg.fillRoundedRect(ctaX, ctaY, ctaW, ctaH, 12);
 
     this.add
       .text(ctaX + ctaW / 2, ctaY + ctaH / 2, strings.enterWorld, {
-        fontSize: '15px',
+        fontFamily: UI_FONT,
+        fontSize: '17px',
         fontStyle: 'bold',
         color: '#0b1320'
       })
@@ -279,28 +301,31 @@ export class MenuScene extends Phaser.Scene {
     centerX: number,
     y: number,
     items: Array<{ label: string; active: boolean; onClick: () => void }>,
-    btnW = 144
+    btnW = 156
   ): void {
     const gap = 8;
     const totalW = items.length * btnW + (items.length - 1) * gap;
     const startX = centerX - totalW / 2;
-    const btnH = 32;
+    const btnH = 38;
 
     items.forEach((item, idx) => {
       const bx = startX + idx * (btnW + gap);
       const bg = this.add.graphics();
-      bg.fillStyle(item.active ? 0xd4af37 : 0x1e314d, item.active ? 0.95 : 0.85);
+      bg.fillStyle(item.active ? 0xeab308 : 0x1e314d, item.active ? 1 : 0.92);
       bg.fillRoundedRect(bx, y - btnH / 2, btnW, btnH, 8);
       if (!item.active) {
-        bg.lineStyle(1, 0xd4af37, 0.35);
+        bg.lineStyle(1.5, 0xeab308, 0.45);
         bg.strokeRoundedRect(bx, y - btnH / 2, btnW, btnH, 8);
       }
 
       this.add
         .text(bx + btnW / 2, y, item.label, {
-          fontSize: '12px',
+          fontFamily: UI_FONT,
+          fontSize: '14px',
           fontStyle: 'bold',
-          color: item.active ? '#0b1320' : '#f8fafc'
+          color: item.active ? '#0b1320' : '#ffffff',
+          stroke: item.active ? 'rgba(0,0,0,0)' : '#090f1a',
+          strokeThickness: item.active ? 0 : 2
         })
         .setOrigin(0.5);
 
