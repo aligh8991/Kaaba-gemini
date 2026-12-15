@@ -224,11 +224,33 @@ export class WorldScene extends Phaser.Scene {
       );
     }
 
+    const maqamObs = this.layout.obstacles.find((o) => o.kind === 'maqam_ibrahim');
+    if (maqamObs) {
+      this.warmLightsContainer.add(
+        this.createWarmPoolGraphics(maqamObs.x + maqamObs.w / 2, maqamObs.y + maqamObs.h / 2, 42)
+      );
+    }
+
     for (const bldg of this.layout.buildings) {
       this.warmLightsContainer.add(
         this.createWarmPoolGraphics(bldg.doorX, bldg.doorY, 68)
       );
     }
+
+    for (const lamp of this.getCourtyardLampPositions()) {
+      this.warmLightsContainer.add(this.createWarmPoolGraphics(lamp.x, lamp.y, 52));
+    }
+  }
+
+  private getCourtyardLampPositions(): Array<{ x: number; y: number }> {
+    return [
+      { x: 380, y: 210 },
+      { x: 740, y: 210 },
+      { x: 250, y: 560 },
+      { x: 870, y: 560 },
+      { x: 380, y: 900 },
+      { x: 740, y: 900 }
+    ];
   }
 
   private buildWarmInteriorLights(roomId: Exclude<RoomId, 'courtyard'>): void {
@@ -244,16 +266,30 @@ export class WorldScene extends Phaser.Scene {
     const kaabaObs = this.layout.obstacles.find((o) => o.kind === 'kaaba');
     const kaabaCx = kaabaObs ? kaabaObs.x + kaabaObs.w / 2 : this.layout.worldWidth / 2;
     const kaabaCy = kaabaObs ? kaabaObs.y + kaabaObs.h / 2 : 432;
+    const kaabaW = kaabaObs ? kaabaObs.w : 128;
+    const kaabaH = kaabaObs ? kaabaObs.h : 112;
 
     const groundKey = CourtyardArtGenerator.generateCourtyardGround(
       this,
       this.layout.worldWidth,
       this.layout.worldHeight,
       kaabaCx,
-      kaabaCy
+      kaabaCy,
+      kaabaW,
+      kaabaH
     );
     this.groundImage = this.add.image(0, 0, groundKey).setOrigin(0, 0).setDepth(0);
     this.worldContainer.add(this.groundImage);
+
+    // Subtle courtyard lamp posts
+    for (const lamp of this.getCourtyardLampPositions()) {
+      const lg = this.add.graphics().setDepth(2);
+      lg.fillStyle(0x1e293b, 0.9);
+      lg.fillRect(lamp.x - 2, lamp.y - 2, 4, 4);
+      lg.fillStyle(0xfacc15, 0.95);
+      lg.fillCircle(lamp.x, lamp.y, 4);
+      this.worldContainer.add(lg);
+    }
 
     for (const obs of this.layout.obstacles) {
       if (obs.kind === 'kaaba') {
@@ -261,6 +297,22 @@ export class WorldScene extends Phaser.Scene {
         this.worldContainer.add(
           this.add
             .image(obs.x + obs.w / 2, obs.y + obs.h / 2, kaabaKey)
+            .setOrigin(0.5, 0.5)
+            .setDepth(3)
+        );
+      } else if (obs.kind === 'hijr_ismail') {
+        const hijrKey = CourtyardArtGenerator.generateHijrIsmailTexture(this, obs.w, obs.h);
+        this.worldContainer.add(
+          this.add
+            .image(obs.x + obs.w / 2, obs.y + obs.h / 2, hijrKey)
+            .setOrigin(0.5, 0.5)
+            .setDepth(3)
+        );
+      } else if (obs.kind === 'maqam_ibrahim') {
+        const maqamKey = CourtyardArtGenerator.generateMaqamIbrahimTexture(this, obs.w, obs.h);
+        this.worldContainer.add(
+          this.add
+            .image(obs.x + obs.w / 2, obs.y + obs.h / 2, maqamKey)
             .setOrigin(0.5, 0.5)
             .setDepth(3)
         );
@@ -272,8 +324,13 @@ export class WorldScene extends Phaser.Scene {
           g.lineStyle(1.5, 0xd4af37, 0.65);
           g.strokeRect(obs.x + 1, obs.y + 1, obs.w - 2, obs.h - 2);
         } else {
-          g.fillStyle(0xe2d3ba, 1);
-          g.fillRect(obs.x, obs.y, obs.w, obs.h);
+          // Capital + base + shaded column shaft
+          g.fillStyle(0xc8b596, 1);
+          g.fillRect(obs.x - 2, obs.y + obs.h - 4, obs.w + 4, 4);
+          g.fillStyle(0xe8dac2, 1);
+          g.fillRect(obs.x, obs.y + 3, obs.w, obs.h - 7);
+          g.fillStyle(0xf5e9d4, 1);
+          g.fillRect(obs.x - 2, obs.y, obs.w + 4, 4);
           g.lineStyle(1, 0x8a785d, 0.8);
           g.strokeRect(obs.x, obs.y, obs.w, obs.h);
         }
@@ -498,7 +555,6 @@ export class WorldScene extends Phaser.Scene {
     const activeHour = this.useMakkahTime ? getMakkahHourFloat() : this.manualHour;
     const state = computeLightingForHour(activeHour);
 
-    // Modulate ground tint directly instead of drawing a rectangular gray overlay sheet
     if (this.groundImage) {
       if (state.isNight) {
         this.groundImage.setTint(0x4f6ba8);
