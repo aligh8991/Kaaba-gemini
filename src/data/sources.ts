@@ -16,18 +16,18 @@ export const SOURCE_REFS: Record<string, SourceReference> = {
     authorOrBody_en: 'Saheeh International / QuranEnc Verified Catalog',
     authorOrBody_ar: 'موسوعة القرآن المترجم (QuranEnc)'
   },
-  quranenc_ar_muyassar: {
-    id: 'quranenc_ar_muyassar',
-    title_en: 'At-Tafsir Al-Muyassar (Concise Arabic Explanation)',
-    title_ar: 'التفسير الميسر',
-    authorOrBody_en: 'King Fahd Complex Scholarly Committee',
-    authorOrBody_ar: 'نخبة من العلماء — مجمع الملك فهد'
-  },
   prayer_fiqh_compendium: {
     id: 'prayer_fiqh_compendium',
     title_en: 'Comparative Fiqh of Salah & Purification Overview',
     title_ar: 'مدخل منهجي إلى أحكام الطهارة والصلاة والمذاهب الفقهية',
-    authorOrBody_en: 'Published Classical & Contemporary Fiqh Reference Works',
+    authorOrBody_en: 'Classical & Contemporary Fiqh Reference Works',
     authorOrBody_ar: 'مراجع الفقه الإسلامي المعتمدة والمقارنة'
+  },
+  makkah_history_ref: {
+    id: 'makkah_history_ref',
+    title_en: 'Chronicles of Makkah & Masjid al-Haram Architecture',
+    title_ar: 'أخبار مكة وتاريخ عمارة المسجد الحرام',
+    authorOrBody_en: 'Classical Islamic Historiography & Architectural Records',
+    authorOrBody_ar: 'كتب التاريخ المكي وعمارة الحرم الشريف'
   }
 };
