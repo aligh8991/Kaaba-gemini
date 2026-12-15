@@ -3,7 +3,7 @@ import { SOURCE_REFS } from './sources';
 
 /**
  * Immutable canonical Quranic verses (KFGQPC Uthmani Hafs).
- * Never mutate or alter these strings during search or UI rendering.
+ * Never mutate or alter these strings during search or rendering.
  */
 export const IMMUTABLE_QURAN_VERSES: readonly QuranVerseRecord[] = Object.freeze([
   Object.freeze({
@@ -14,8 +14,7 @@ export const IMMUTABLE_QURAN_VERSES: readonly QuranVerseRecord[] = Object.freeze
     uthmani_text: 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ',
     script_standard: 'KFGQPC Uthmani Hafs',
     source_attribution_en: SOURCE_REFS.kfgqpc_hafs.title_en,
-    source_attribution_ar: SOURCE_REFS.kfgqpc_hafs.title_ar,
-    license_note: 'KFGQPC Uthmani Hafs reference text'
+    source_attribution_ar: SOURCE_REFS.kfgqpc_hafs.title_ar
   }),
   Object.freeze({
     surah: 1,
@@ -25,8 +24,7 @@ export const IMMUTABLE_QURAN_VERSES: readonly QuranVerseRecord[] = Object.freeze
     uthmani_text: 'ٱلۡحَمۡدُ لِلَّهِ رَبِّ ٱلۡعَٰلَمِينَ',
     script_standard: 'KFGQPC Uthmani Hafs',
     source_attribution_en: SOURCE_REFS.kfgqpc_hafs.title_en,
-    source_attribution_ar: SOURCE_REFS.kfgqpc_hafs.title_ar,
-    license_note: 'KFGQPC Uthmani Hafs reference text'
+    source_attribution_ar: SOURCE_REFS.kfgqpc_hafs.title_ar
   }),
   Object.freeze({
     surah: 2,
@@ -36,8 +34,7 @@ export const IMMUTABLE_QURAN_VERSES: readonly QuranVerseRecord[] = Object.freeze
     uthmani_text: 'فَوَلِّ وَجۡهَكَ شَطۡرَ ٱلۡمَسۡجِدِ ٱلۡحَرَامِ',
     script_standard: 'KFGQPC Uthmani Hafs',
     source_attribution_en: SOURCE_REFS.kfgqpc_hafs.title_en,
-    source_attribution_ar: SOURCE_REFS.kfgqpc_hafs.title_ar,
-    license_note: 'KFGQPC Uthmani Hafs reference text'
+    source_attribution_ar: SOURCE_REFS.kfgqpc_hafs.title_ar
   }),
   Object.freeze({
     surah: 3,
@@ -47,8 +44,7 @@ export const IMMUTABLE_QURAN_VERSES: readonly QuranVerseRecord[] = Object.freeze
     uthmani_text: 'إِنَّ أَوَّلَ بَيۡتٍ وُضِعَ لِلنَّاسِ لَلَّذِي بِبَكَّةَ مُبَارَكٗا وَهُدٗى لِّلۡعَٰلَمِينَ',
     script_standard: 'KFGQPC Uthmani Hafs',
     source_attribution_en: SOURCE_REFS.kfgqpc_hafs.title_en,
-    source_attribution_ar: SOURCE_REFS.kfgqpc_hafs.title_ar,
-    license_note: 'KFGQPC Uthmani Hafs reference text'
+    source_attribution_ar: SOURCE_REFS.kfgqpc_hafs.title_ar
   })
 ]);
 
