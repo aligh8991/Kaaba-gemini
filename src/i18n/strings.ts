@@ -10,6 +10,7 @@ export interface UiStrings {
   landscapeMessage: string;
   placeholderNotice: string;
   backToMenu: string;
+  worldHint: string;
 }
 
 const STRINGS: Record<LocaleCode, UiStrings> = {
@@ -23,7 +24,8 @@ const STRINGS: Record<LocaleCode, UiStrings> = {
     landscapeMessage:
       'Project Kaaba is designed for portrait mobile screens. Please rotate your device to portrait.',
     placeholderNotice: 'Milestone 1 Stage Ready — World & Gameplay arrive in Milestone 2.',
-    backToMenu: 'MENU'
+    backToMenu: 'MENU',
+    worldHint: 'Tap floor to walk • Pinch to zoom'
   },
   ar: {
     appTitle: 'مشروع الكعبة',
@@ -35,7 +37,8 @@ const STRINGS: Record<LocaleCode, UiStrings> = {
     landscapeMessage:
       'تم تصميم مشروع الكعبة للشاشات الرأسية. يرجى تدوير الجهاز إلى الوضع الرأسي للمتابعة.',
     placeholderNotice: 'أساس المرحلة الأولى جاهز — ستُضاف الخريطة واللعب في المرحلة الثانية.',
-    backToMenu: 'القائمة'
+    backToMenu: 'القائمة',
+    worldHint: 'انقر للمشي • قرّب أو بعّد بإصبعين'
   }
 };
 
