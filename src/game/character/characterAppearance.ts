@@ -1,8 +1,17 @@
 import Phaser from 'phaser';
 import {
+  AttireDetailId,
   CharacterAppearanceConfig,
+  HeadwearId,
+  PilgrimGender,
   SkinToneId
 } from '../../types/project';
+
+export interface GeneratedCharacterSpriteKeys {
+  idleKey: string;
+  walkAKey: string;
+  walkBKey: string;
+}
 
 export const DEFAULT_APPEARANCE: CharacterAppearanceConfig = {
   gender: 'male',
@@ -11,18 +20,123 @@ export const DEFAULT_APPEARANCE: CharacterAppearanceConfig = {
   attireDetail: 'classic'
 };
 
-const SKIN_COLORS: Record<SkinToneId, number> = {
-  light: 0xf3d2b3,
-  olive: 0xd9a87c,
-  tan: 0xc28b5e,
-  brown: 0x8d5b38,
-  deep: 0x563520
+const SKIN_HEX: Record<SkinToneId, number> = {
+  light: 0xf4ccb0,
+  olive: 0xe0ac7b,
+  tan: 0xc68652,
+  brown: 0x8d5524,
+  deep: 0x5c3618
 };
 
-export interface GeneratedCharacterSpriteKeys {
-  idleKey: string;
-  walkAKey: string;
-  walkBKey: string;
+export const SKIN_CSS_SWATCH: Record<SkinToneId, string> = {
+  light: '#f4ccb0',
+  olive: '#e0ac7b',
+  tan: '#c68652',
+  brown: '#8d5524',
+  deep: '#5c3618'
+};
+
+function drawCharacterFrame(
+  scene: Phaser.Scene,
+  key: string,
+  config: CharacterAppearanceConfig,
+  pose: 'idle' | 'walkA' | 'walkB'
+): void {
+  if (scene.textures.exists(key)) return;
+
+  const w = 24;
+  const h = 32;
+  const g = scene.make.graphics({ x: 0, y: 0 }, false);
+  const skin = SKIN_HEX[config.skinTone];
+
+  // Ground shadow
+  g.fillStyle(0x1e1810, 0.28);
+  g.fillEllipse(12, 29, 14, 5);
+
+  const bobY = pose === 'idle' ? 0 : -1;
+
+  // Feet / sandals
+  const leftFootX = pose === 'walkA' ? 7 : pose === 'walkB' ? 10 : 8;
+  const rightFootX = pose === 'walkA' ? 13 : pose === 'walkB' ? 11 : 12;
+  const footY = 26 + bobY;
+
+  g.fillStyle(0x3b2f2f, 1);
+  g.fillRect(leftFootX, footY, 3, 2);
+  g.fillRect(rightFootX, footY, 3, 2);
+
+  // Body / garment
+  if (config.gender === 'male') {
+    g.fillStyle(0xf8fafc, 1);
+    g.fillRect(7, 15 + bobY, 10, 11);
+    g.fillStyle(0xe2e8f0, 1);
+    g.fillRect(15, 15 + bobY, 2, 11);
+
+    if (config.attireDetail === 'bordered') {
+      g.fillStyle(0xd4af37, 0.9);
+      g.fillRect(7, 24 + bobY, 10, 2);
+    } else if (config.attireDetail === 'layered') {
+      g.fillStyle(0xffffff, 1);
+      g.fillRect(6, 15 + bobY, 12, 6);
+      g.fillStyle(0xcbd5e1, 1);
+      g.fillRect(6, 20 + bobY, 12, 1);
+    }
+  } else {
+    g.fillStyle(0xf1f5f9, 1);
+    g.fillRect(6, 15 + bobY, 12, 11);
+    g.fillStyle(0xcbd5e1, 1);
+    g.fillRect(16, 15 + bobY, 2, 11);
+
+    if (config.attireDetail === 'bordered') {
+      g.fillStyle(0xd4af37, 0.9);
+      g.fillRect(6, 24 + bobY, 12, 2);
+    } else if (config.attireDetail === 'layered') {
+      g.fillStyle(0xe2e8f0, 1);
+      g.fillRect(5, 15 + bobY, 14, 7);
+    }
+  }
+
+  // Arms
+  const leftArmY = pose === 'walkA' ? 15 + bobY : 16 + bobY;
+  const rightArmY = pose === 'walkB' ? 15 + bobY : 16 + bobY;
+  g.fillStyle(skin, 1);
+  g.fillRect(5, leftArmY, 2, 6);
+  g.fillRect(17, rightArmY, 2, 6);
+
+  // Head
+  g.fillStyle(skin, 1);
+  g.fillRect(8, 6 + bobY, 8, 8);
+  // Subtle eye pixels
+  g.fillStyle(0x0f172a, 1);
+  g.fillRect(10, 9 + bobY, 1, 2);
+  g.fillRect(14, 9 + bobY, 1, 2);
+
+  // Headwear / covering
+  if (config.gender === 'female') {
+    const scarfColor =
+      config.headwear === 'hood_or_shawl_gold'
+        ? 0xfef08a
+        : config.headwear === 'cap_or_scarf_soft'
+          ? 0xe2e8f0
+          : 0xf8fafc;
+    g.fillStyle(scarfColor, 1);
+    g.fillRect(7, 4 + bobY, 10, 4);
+    g.fillRect(6, 7 + bobY, 2, 8);
+    g.fillRect(16, 7 + bobY, 2, 8);
+  } else {
+    if (config.headwear === 'cap_or_scarf_soft') {
+      g.fillStyle(0xe2e8f0, 1);
+      g.fillRect(8, 4 + bobY, 8, 3);
+    } else if (config.headwear === 'hood_or_shawl_gold') {
+      g.fillStyle(0xeab308, 1);
+      g.fillRect(7, 4 + bobY, 10, 3);
+    } else {
+      g.fillStyle(0x1e293b, 1);
+      g.fillRect(8, 5 + bobY, 8, 2);
+    }
+  }
+
+  g.generateTexture(key, w, h);
+  g.destroy();
 }
 
 export function generateCharacterSprites(
@@ -30,66 +144,27 @@ export function generateCharacterSprites(
   config: CharacterAppearanceConfig,
   prefix: string
 ): GeneratedCharacterSpriteKeys {
-  const idleKey = `${prefix}_idle`;
-  const walkAKey = `${prefix}_walkA`;
-  const walkBKey = `${prefix}_walkB`;
+  const sig = `${config.gender}_${config.skinTone}_${config.headwear}_${config.attireDetail}`;
+  const idleKey = `${prefix}_${sig}_idle`;
+  const walkAKey = `${prefix}_${sig}_walkA`;
+  const walkBKey = `${prefix}_${sig}_walkB`;
 
-  const frames: Array<{ key: string; leftLegDy: number; rightLegDy: number }> = [
-    { key: idleKey, leftLegDy: 0, rightLegDy: 0 },
-    { key: walkAKey, leftLegDy: -2, rightLegDy: 1 },
-    { key: walkBKey, leftLegDy: 1, rightLegDy: -2 }
-  ];
-
-  const skin = SKIN_COLORS[config.skinTone];
-  const garmentPrimary = config.gender === 'male' ? 0xf8fafc : 0xf1f5f9;
-  const garmentAccent =
-    config.attireDetail === 'bordered'
-      ? 0xd4af37
-      : config.attireDetail === 'layered'
-        ? 0xe2e8f0
-        : 0xcbd5e1;
-
-  for (const frame of frames) {
-    if (scene.textures.exists(frame.key)) continue;
-
-    const g = scene.make.graphics({ x: 0, y: 0 }, false);
-
-    // Shadow
-    g.fillStyle(0x000000, 0.25);
-    g.fillEllipse(12, 27, 14, 5);
-
-    // Feet / legs
-    g.fillStyle(skin, 1);
-    g.fillRect(8, 21 + frame.leftLegDy, 3, 5);
-    g.fillRect(13, 21 + frame.rightLegDy, 3, 5);
-
-    // Garment body
-    g.fillStyle(garmentPrimary, 1);
-    g.fillRect(7, 11, 10, 11);
-
-    if (config.attireDetail === 'bordered' || config.attireDetail === 'layered') {
-      g.fillStyle(garmentAccent, 1);
-      g.fillRect(7, 15, 10, 2);
-    }
-
-    // Head
-    g.fillStyle(skin, 1);
-    g.fillRect(8, 4, 8, 7);
-
-    // Modest headwear / cover options
-    if (config.headwear === 'cap_or_scarf_soft') {
-      g.fillStyle(config.gender === 'female' ? 0xf8fafc : 0xe2e8f0, 1);
-      g.fillRect(7, 3, 10, config.gender === 'female' ? 9 : 4);
-    } else if (config.headwear === 'hood_or_shawl_gold') {
-      g.fillStyle(0xf8fafc, 1);
-      g.fillRect(7, 3, 10, config.gender === 'female' ? 11 : 4);
-      g.fillStyle(0xd4af37, 1);
-      g.fillRect(7, 3, 10, 2);
-    }
-
-    g.generateTexture(frame.key, 24, 30);
-    g.destroy();
-  }
+  drawCharacterFrame(scene, idleKey, config, 'idle');
+  drawCharacterFrame(scene, walkAKey, config, 'walkA');
+  drawCharacterFrame(scene, walkBKey, config, 'walkB');
 
   return { idleKey, walkAKey, walkBKey };
 }
+
+export const SKIN_OPTIONS: SkinToneId[] = ['light', 'olive', 'tan', 'brown', 'deep'];
+export const HEADWEAR_OPTIONS: Array<{ id: HeadwearId; labelEn: string; labelAr: string }> = [
+  { id: 'natural', labelEn: 'Natural', labelAr: 'طبيعي' },
+  { id: 'cap_or_scarf_soft', labelEn: 'Soft', labelAr: 'ناعم' },
+  { id: 'hood_or_shawl_gold', labelEn: 'Gold Trim', labelAr: 'حافة ذهبية' }
+];
+export const ATTIRE_OPTIONS: Array<{ id: AttireDetailId; labelEn: string; labelAr: string }> = [
+  { id: 'classic', labelEn: 'Classic', labelAr: 'كلاسيكي' },
+  { id: 'bordered', labelEn: 'Bordered', labelAr: 'مطرز' },
+  { id: 'layered', labelEn: 'Layered', labelAr: 'متعدد الطبقات' }
+];
+export const GENDER_OPTIONS: PilgrimGender[] = ['male', 'female'];
