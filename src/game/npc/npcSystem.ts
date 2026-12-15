@@ -26,8 +26,8 @@ interface RoamingNpcEntity {
 }
 
 /**
- * Non-interactive background pilgrims roaming permitted courtyard paths.
- * No dialogue trees, quests, or player-initiated NPC conversations.
+ * Non-interactive background pilgrims roaming permitted courtyard or interior cells.
+ * Zero player interaction or dialogue.
  */
 export class RoamingNpcSystem {
   private npcs: RoamingNpcEntity[] = [];
@@ -42,8 +42,8 @@ export class RoamingNpcSystem {
 
   private collectPermittedWalkableCells(): void {
     const { walkableGrid, gridRows, gridCols, navCellSize } = this.layout;
-    for (let r = 4; r < gridRows - 4; r++) {
-      for (let c = 4; c < gridCols - 4; c++) {
+    for (let r = 3; r < gridRows - 3; r++) {
+      for (let c = 3; c < gridCols - 3; c++) {
         if (!walkableGrid[r]?.[c]) continue;
         const wx = c * navCellSize + navCellSize / 2;
         const wy = r * navCellSize + navCellSize / 2;
@@ -55,7 +55,7 @@ export class RoamingNpcSystem {
     }
   }
 
-  public spawnCrowd(count = 22): void {
+  public spawnCrowd(count: number, parentContainer?: Phaser.GameObjects.Container): void {
     if (this.walkableCells.length < 2) return;
 
     const presets: CharacterAppearanceConfig[] = [
@@ -81,12 +81,16 @@ export class RoamingNpcSystem {
         .setOrigin(0.5, 0.78)
         .setDepth(4);
 
+      if (parentContainer) {
+        parentContainer.add(sprite);
+      }
+
       const entity: RoamingNpcEntity = {
         id: `npc_${i}`,
         sprite,
         textures,
         waypoints: [],
-        speed: 46 + (i % 4) * 10,
+        speed: 44 + (i % 4) * 9,
         animTimer: (i % 4) * 0.05,
         stepToggle: i % 2 === 0,
         pauseTimer: 0.3 + (i % 4) * 0.35
@@ -168,6 +172,6 @@ export class RoamingNpcSystem {
       return;
     }
     const path = findGridPath(this.layout.walkableGrid, start, goal);
-    npc.waypoints = gridPathToWorldWaypoints(path.slice(0, 28), cellSize);
+    npc.waypoints = gridPathToWorldWaypoints(path.slice(0, 24), cellSize);
   }
 }
