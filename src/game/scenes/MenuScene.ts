@@ -3,11 +3,6 @@ import { applyDocumentLocale, getStrings, LocaleCode } from '../../i18n/strings'
 import { EventBus, GameEvents } from '../events/EventBus';
 
 export class MenuScene extends Phaser.Scene {
-  private titleText?: Phaser.GameObjects.Text;
-  private subtitleText?: Phaser.GameObjects.Text;
-  private enterLabel?: Phaser.GameObjects.Text;
-  private langLabel?: Phaser.GameObjects.Text;
-
   constructor() {
     super({ key: 'MenuScene' });
   }
@@ -40,7 +35,6 @@ export class MenuScene extends Phaser.Scene {
 
     this.cameras.main.setBackgroundColor('#0b1320');
 
-    // Subtle decorative frame
     const panelW = Math.min(440, width - 36);
     const panelH = Math.min(760, height - 36);
     const panelX = (width - panelW) / 2;
@@ -64,7 +58,7 @@ export class MenuScene extends Phaser.Scene {
     langBg.lineStyle(1, 0xd4af37, 0.5);
     langBg.strokeRoundedRect(langBtnX, langBtnY, langBtnW, langBtnH, 10);
 
-    this.langLabel = this.add
+    this.add
       .text(langBtnX + langBtnW / 2, langBtnY + langBtnH / 2, strings.languageButton, {
         fontSize: '14px',
         fontStyle: 'bold',
@@ -92,7 +86,7 @@ export class MenuScene extends Phaser.Scene {
     emblem.setOrigin(0.5);
 
     // Title & subtitle
-    this.titleText = this.add
+    this.add
       .text(width / 2, panelY + panelH * 0.56, strings.appTitle, {
         fontSize: '30px',
         fontStyle: 'bold',
@@ -102,7 +96,7 @@ export class MenuScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    this.subtitleText = this.add
+    this.add
       .text(width / 2, panelY + panelH * 0.63, strings.subtitle, {
         fontSize: '15px',
         color: '#cbd5e1',
@@ -111,7 +105,7 @@ export class MenuScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    // Primary enter button (large mobile-friendly touch target)
+    // Primary enter button
     const ctaW = Math.min(280, panelW - 56);
     const ctaH = 52;
     const ctaX = (width - ctaW) / 2;
@@ -121,7 +115,7 @@ export class MenuScene extends Phaser.Scene {
     ctaBg.fillStyle(0xd4af37, 1);
     ctaBg.fillRoundedRect(ctaX, ctaY, ctaW, ctaH, 12);
 
-    this.enterLabel = this.add
+    this.add
       .text(ctaX + ctaW / 2, ctaY + ctaH / 2, strings.enterWorld, {
         fontSize: '16px',
         fontStyle: 'bold',
