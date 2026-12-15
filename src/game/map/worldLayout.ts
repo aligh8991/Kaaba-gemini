@@ -3,7 +3,15 @@ import { CornerBuildingDef, RoomId } from '../../types/project';
 
 export interface WorldObstacle {
   id: string;
-  kind: 'kaaba' | 'column' | 'arcade_wall' | 'corner_building' | 'interior_wall' | 'station_desk';
+  kind:
+    | 'kaaba'
+    | 'hijr_ismail'
+    | 'maqam_ibrahim'
+    | 'column'
+    | 'arcade_wall'
+    | 'corner_building'
+    | 'interior_wall'
+    | 'station_desk';
   x: number;
   y: number;
   w: number;
@@ -66,6 +74,18 @@ export function createCourtyardLayout(): WorldLayoutData {
   const kaabaX = Math.floor(worldWidth / 2 - kaabaW / 2);
   const kaabaY = 376;
 
+  // Hijr Ismail (Hatim) along the north-west / upper-left side of the Kaaba
+  const hijrX = kaabaX - 24;
+  const hijrY = kaabaY + 14;
+  const hijrW = 22;
+  const hijrH = 84;
+
+  // Maqam Ibrahim positioned in the Mataf courtyard near the Kaaba
+  const maqamX = kaabaX + kaabaW + 34;
+  const maqamY = kaabaY + 42;
+  const maqamW = 24;
+  const maqamH = 26;
+
   const obstacles: WorldObstacle[] = [
     {
       id: 'kaaba_main',
@@ -75,10 +95,26 @@ export function createCourtyardLayout(): WorldLayoutData {
       w: kaabaW,
       h: kaabaH
     },
-    { id: 'wall_top', kind: 'arcade_wall', x: 0, y: 0, w: worldWidth, h: 64 },
-    { id: 'wall_bottom', kind: 'arcade_wall', x: 0, y: worldHeight - 64, w: worldWidth, h: 64 },
-    { id: 'wall_left', kind: 'arcade_wall', x: 0, y: 64, w: 64, h: worldHeight - 128 },
-    { id: 'wall_right', kind: 'arcade_wall', x: worldWidth - 64, y: 64, w: 64, h: worldHeight - 128 }
+    {
+      id: 'hijr_ismail_wall',
+      kind: 'hijr_ismail',
+      x: hijrX,
+      y: hijrY,
+      w: hijrW,
+      h: hijrH
+    },
+    {
+      id: 'maqam_ibrahim_enclosure',
+      kind: 'maqam_ibrahim',
+      x: maqamX,
+      y: maqamY,
+      w: maqamW,
+      h: maqamH
+    },
+    { id: 'wall_top', kind: 'arcade_wall', x: 0, y: 0, w: worldWidth, h: 68 },
+    { id: 'wall_bottom', kind: 'arcade_wall', x: 0, y: worldHeight - 68, w: worldWidth, h: 68 },
+    { id: 'wall_left', kind: 'arcade_wall', x: 0, y: 68, w: 68, h: worldHeight - 136 },
+    { id: 'wall_right', kind: 'arcade_wall', x: worldWidth - 68, y: 68, w: 68, h: worldHeight - 136 }
   ];
 
   // Four corner buildings (NW, NE, SW, SE)
@@ -93,11 +129,16 @@ export function createCourtyardLayout(): WorldLayoutData {
     });
   }
 
-  // Top & bottom colonnade columns between corner buildings
+  // Colonnade pillars along top, bottom, left, and right arcades
   for (let i = 0; i < 4; i++) {
-    const cx = 340 + i * 135;
-    obstacles.push({ id: `col_t_${i}`, kind: 'column', x: cx, y: 120, w: 20, h: 20 });
-    obstacles.push({ id: `col_b_${i}`, kind: 'column', x: cx, y: worldHeight - 140, w: 20, h: 20 });
+    const cx = 336 + i * 136;
+    obstacles.push({ id: `col_t_${i}`, kind: 'column', x: cx, y: 112, w: 22, h: 22 });
+    obstacles.push({ id: `col_b_${i}`, kind: 'column', x: cx, y: worldHeight - 134, w: 22, h: 22 });
+  }
+  for (let j = 0; j < 3; j++) {
+    const cy = 340 + j * 140;
+    obstacles.push({ id: `col_l_${j}`, kind: 'column', x: 112, y: cy, w: 22, h: 22 });
+    obstacles.push({ id: `col_r_${j}`, kind: 'column', x: worldWidth - 134, y: cy, w: 22, h: 22 });
   }
 
   const { gridCols, gridRows, walkableGrid } = buildWalkableGrid(
@@ -117,7 +158,7 @@ export function createCourtyardLayout(): WorldLayoutData {
     obstacles,
     buildings: CORNER_BUILDINGS,
     spawnX: Math.floor(worldWidth / 2),
-    spawnY: 710
+    spawnY: 745
   };
 }
 
