@@ -1,160 +1,146 @@
 import Phaser from 'phaser';
-import { WorldLayoutData } from '../map/worldLayout';
+import { CornerBuildingDef, InteriorStationDef, RoomId } from '../../types/project';
 
 export class CourtyardArtGenerator {
   /**
-   * Generates a high-detail micro-pixel marble floor texture for the courtyard.
+   * Generates a high-density micro-pixel marble courtyard texture with warm slab shading,
+   * subtle mineral grain, and concentric Tawaf guide rings around the Kaaba.
    */
   public static generateCourtyardGround(
     scene: Phaser.Scene,
-    layout: WorldLayoutData
+    worldWidth: number,
+    worldHeight: number,
+    kaabaCenterX: number,
+    kaabaCenterY: number
   ): string {
-    const key = 'micropixel_courtyard_ground';
+    const key = 'mp_courtyard_ground_v2';
     if (scene.textures.exists(key)) return key;
 
-    const w = layout.worldWidth;
-    const h = layout.worldHeight;
     const g = scene.make.graphics({ x: 0, y: 0 }, false);
-
-    // Base warm marble tone
-    g.fillStyle(0xe7d8c1, 1);
-    g.fillRect(0, 0, w, h);
-
-    // Fine 4x4 micro-pixel slab grid with bevel highlights & subtle grain
     const slab = 24;
-    for (let y = 0; y < h; y += slab) {
-      for (let x = 0; x < w; x += slab) {
-        const idx = ((x / slab) | 0) + ((y / slab) | 0);
-        const shade = idx % 2 === 0 ? 0xeadbc4 : 0xdfd0b7;
-        g.fillStyle(shade, 1);
+
+    // Base warm cream marble slabs with crisp top/left light and bottom/right bevel
+    for (let y = 0; y < worldHeight; y += slab) {
+      for (let x = 0; x < worldWidth; x += slab) {
+        const parity = (((x / slab) | 0) + ((y / slab) | 0)) % 2 === 0;
+        g.fillStyle(parity ? 0xefe2cc : 0xe5d5ba, 1);
         g.fillRect(x, y, slab, slab);
 
-        // Top & left subtle highlight line
-        g.fillStyle(0xf5ecdc, 0.7);
+        g.fillStyle(0xfaf3e6, 0.75);
         g.fillRect(x, y, slab, 1);
         g.fillRect(x, y, 1, slab);
 
-        // Bottom & right grout shadow line
-        g.fillStyle(0xbba88c, 0.65);
+        g.fillStyle(0xc4b091, 0.55);
         g.fillRect(x, y + slab - 1, slab, 1);
         g.fillRect(x + slab - 1, y, 1, slab);
       }
     }
 
-    // Fine micro-pixel mineral speckles across the courtyard
-    for (let i = 0; i < 4200; i++) {
-      const px = (i * 73) % w;
-      const py = (i * 137 + ((i / 17) | 0) * 19) % h;
-      const isDark = i % 3 === 0;
-      g.fillStyle(isDark ? 0xb5a184 : 0xf7efe2, isDark ? 0.28 : 0.35);
+    // Fine micro-pixel mineral speckles for higher surface density
+    for (let i = 0; i < 6500; i++) {
+      const px = (i * 89 + ((i / 13) | 0) * 17) % worldWidth;
+      const py = (i * 151 + ((i / 29) | 0) * 23) % worldHeight;
+      const lightSpeck = i % 2 === 0;
+      g.fillStyle(lightSpeck ? 0xfffaf0 : 0xb8a384, lightSpeck ? 0.34 : 0.24);
       g.fillRect(px, py, 1, 1);
     }
 
-    // Circumambulation (Tawaf) subtle gold/stone guide arcs around Kaaba
-    const cx = Math.floor(w / 2);
-    const cy = 432;
-    for (const radius of [128, 192, 256]) {
+    // Concentric circumambulation (Tawaf) rings around Kaaba
+    for (const radius of [126, 192, 258, 324]) {
       const steps = radius * 6;
       for (let s = 0; s < steps; s++) {
-        if (s % 4 === 0) continue;
+        if (s % 5 === 0) continue;
         const angle = (s / steps) * Math.PI * 2;
-        const rx = Math.round(cx + Math.cos(angle) * radius);
-        const ry = Math.round(cy + Math.sin(angle) * radius);
-        if (rx >= 0 && rx < w && ry >= 0 && ry < h) {
-          g.fillStyle(0xc8a252, 0.55);
+        const rx = Math.round(kaabaCenterX + Math.cos(angle) * radius);
+        const ry = Math.round(kaabaCenterY + Math.sin(angle) * radius);
+        if (rx >= 0 && rx < worldWidth && ry >= 0 && ry < worldHeight) {
+          g.fillStyle(0xc59b43, 0.55);
           g.fillRect(rx, ry, 1, 1);
         }
       }
     }
 
-    g.generateTexture(key, w, h);
+    g.generateTexture(key, worldWidth, worldHeight);
     g.destroy();
     return key;
   }
 
   /**
    * Generates a multi-thousand-pixel shaded Kaaba texture with Kiswah weave,
-   * gold Hizam band, door detail, and directional shading.
+   * gold Hizam band, and gold door.
    */
   public static generateKaabaTexture(
     scene: Phaser.Scene,
     width = 128,
     height = 112
   ): string {
-    const key = `micropixel_kaaba_${width}x${height}`;
+    const key = `mp_kaaba_${width}x${height}`;
     if (scene.textures.exists(key)) return key;
 
     const g = scene.make.graphics({ x: 0, y: 0 }, false);
 
-    // Ground cast shadow (bottom-right)
-    g.fillStyle(0x1e1810, 0.35);
+    // Warm ground shadow
+    g.fillStyle(0x3b2f1e, 0.28);
     g.fillRect(8, 12, width - 6, height - 8);
 
-    // Main Kiswah dark body (rich obsidian/charcoal with micro-weave)
-    const bodyX = 4;
-    const bodyY = 4;
-    const bodyW = width - 12;
-    const bodyH = height - 12;
+    const bx = 4;
+    const by = 4;
+    const bw = width - 12;
+    const bh = height - 12;
 
     g.fillStyle(0x14171f, 1);
-    g.fillRect(bodyX, bodyY, bodyW, bodyH);
+    g.fillRect(bx, by, bw, bh);
 
-    // Micro-pixel textile weave & directional light/shadow
-    for (let y = bodyY; y < bodyY + bodyH; y++) {
-      for (let x = bodyX; x < bodyX + bodyW; x++) {
-        // Subtle woven fabric pattern
+    // Micro-pixel textile weave + directional shading
+    for (let y = by; y < by + bh; y++) {
+      for (let x = bx; x < bx + bw; x++) {
         if ((x + y * 2) % 4 === 0) {
-          g.fillStyle(0x1f2430, 0.65);
+          g.fillStyle(0x232836, 0.7);
           g.fillRect(x, y, 1, 1);
         } else if ((x * 2 + y) % 7 === 0) {
-          g.fillStyle(0x0b0d12, 0.55);
+          g.fillStyle(0x090b10, 0.65);
           g.fillRect(x, y, 1, 1);
         }
 
-        // Top & left rim highlight (sunlit edge)
-        if (y === bodyY || x === bodyX) {
-          g.fillStyle(0x4b5563, 0.65);
+        if (y === by || x === bx) {
+          g.fillStyle(0x64748b, 0.65);
           g.fillRect(x, y, 1, 1);
-        }
-
-        // Bottom & right shading
-        if (y >= bodyY + bodyH - 3 || x >= bodyX + bodyW - 3) {
-          g.fillStyle(0x050608, 0.7);
+        } else if (y >= by + bh - 3 || x >= bx + bw - 3) {
+          g.fillStyle(0x050608, 0.75);
           g.fillRect(x, y, 1, 1);
         }
       }
     }
 
-    // Gold Hizam (embroidered band) with shading and micro-motifs
-    const bandY = bodyY + Math.floor(bodyH * 0.25);
+    // Gold Hizam band
+    const bandY = by + Math.floor(bh * 0.24);
     const bandH = 12;
     g.fillStyle(0xd4af37, 1);
-    g.fillRect(bodyX, bandY, bodyW, bandH);
+    g.fillRect(bx, bandY, bw, bandH);
 
     for (let y = bandY; y < bandY + bandH; y++) {
-      for (let x = bodyX; x < bodyX + bodyW; x++) {
+      for (let x = bx; x < bx + bw; x++) {
         if (y === bandY) {
-          g.fillStyle(0xfef08a, 0.9);
+          g.fillStyle(0xfef08a, 0.92);
           g.fillRect(x, y, 1, 1);
         } else if (y === bandY + bandH - 1) {
-          g.fillStyle(0x854d0e, 0.9);
+          g.fillStyle(0x854d0e, 0.92);
           g.fillRect(x, y, 1, 1);
         } else if (x % 6 < 3 && y >= bandY + 3 && y <= bandY + 8) {
-          // Micro calligraphic/geometric gold motif
           g.fillStyle(y % 2 === 0 ? 0xfde047 : 0xa16207, 0.85);
           g.fillRect(x, y, 1, 1);
         }
       }
     }
 
-    // Gold door detail on front-right face
-    const doorX = bodyX + Math.floor(bodyW * 0.62);
-    const doorY = bodyY + Math.floor(bodyH * 0.48);
+    // Gold door detail
+    const doorX = bx + Math.floor(bw * 0.62);
+    const doorY = by + Math.floor(bh * 0.48);
     const doorW = 14;
     const doorH = 26;
     g.fillStyle(0xeab308, 1);
     g.fillRect(doorX, doorY, doorW, doorH);
-    g.fillStyle(0x713f12, 0.85);
+    g.fillStyle(0x713f12, 0.88);
     g.fillRect(doorX + 1, doorY + 1, doorW - 2, doorH - 2);
     g.fillStyle(0xfacc15, 0.95);
     g.fillRect(doorX + 3, doorY + 4, doorW - 6, doorH - 7);
@@ -165,59 +151,133 @@ export class CourtyardArtGenerator {
   }
 
   /**
-   * Generates micro-pixel textures for columns, arcade walls, and station markers.
+   * Generates a distinct micro-pixel exterior building sprite with roof trim,
+   * directional shading, and an arched doorway mat.
    */
-  public static generateStructureTexture(
+  public static generateCornerBuildingTexture(
     scene: Phaser.Scene,
-    width: number,
-    height: number,
-    kind: 'column' | 'arcade_wall' | 'station_marker',
-    key: string
+    bldg: CornerBuildingDef
   ): string {
+    const key = `mp_bldg_${bldg.id}_${bldg.w}x${bldg.h}`;
     if (scene.textures.exists(key)) return key;
+
     const g = scene.make.graphics({ x: 0, y: 0 }, false);
+    const roofTintByRoom: Record<Exclude<RoomId, 'courtyard'>, number> = {
+      quran_center: 0x1e3a5f,
+      library: 0x293241,
+      prayer_hall: 0x1b4332,
+      history_hall: 0x3d2c1e
+    };
 
-    if (kind === 'column') {
-      // Cast shadow
-      g.fillStyle(0x000000, 0.25);
-      g.fillRect(3, 3, width - 2, height - 2);
+    const roofColor = roofTintByRoom[bldg.roomId as Exclude<RoomId, 'courtyard'>] ?? 0x1e293b;
 
-      // Shaded marble column
-      g.fillStyle(0xd8c7ad, 1);
-      g.fillRect(0, 0, width - 2, height - 2);
-      g.fillStyle(0xf5ede0, 0.85);
-      g.fillRect(0, 0, Math.max(2, Math.floor(width * 0.3)), height - 2);
-      g.fillStyle(0x8c7a62, 0.75);
-      g.fillRect(width - 4, 0, 2, height - 2);
-    } else if (kind === 'arcade_wall') {
-      g.fillStyle(0x1c2838, 1);
-      g.fillRect(0, 0, width, height);
+    // Shadow
+    g.fillStyle(0x000000, 0.25);
+    g.fillRect(5, 6, bldg.w - 4, bldg.h - 4);
 
-      for (let y = 0; y < height; y += 2) {
-        for (let x = 0; x < width; x += 2) {
-          const v = ((x + y * 3) % 11 === 0) ? 0x2c3e55 : 0x16202d;
-          g.fillStyle(v, 0.7);
+    // Main building body
+    g.fillStyle(roofColor, 1);
+    g.fillRect(0, 0, bldg.w - 4, bldg.h - 4);
+
+    // Micro-pixel stone/roof grain & top-left highlight
+    for (let y = 0; y < bldg.h - 4; y += 2) {
+      for (let x = 0; x < bldg.w - 4; x += 2) {
+        if ((x + y) % 8 === 0) {
+          g.fillStyle(0xffffff, 0.08);
           g.fillRect(x, y, 2, 2);
         }
       }
-
-      // Gold trim border along inner edge
-      g.fillStyle(0xd4af37, 0.55);
-      g.fillRect(0, height - 3, width, 3);
-    } else {
-      // Micro-pixel station medallion
-      const cx = Math.floor(width / 2);
-      const cy = Math.floor(height / 2);
-      const r = Math.min(cx, cy) - 2;
-      g.fillStyle(0x0f172a, 0.9);
-      g.fillCircle(cx, cy, r);
-      g.lineStyle(2, 0xfacc15, 0.95);
-      g.strokeCircle(cx, cy, r);
-      g.fillStyle(0xfacc15, 0.9);
-      g.fillRect(cx - 3, cy - 3, 6, 6);
     }
 
-    g.generateTexture(key, width, height);
+    // Gold cornice border
+    g.lineStyle(2, 0xd4af37, 0.9);
+    g.strokeRect(2, 2, bldg.w - 8, bldg.h - 8);
+
+    // Inner courtyard trim panel
+    g.fillStyle(0x0f172a, 0.45);
+    g.fillRect(14, 14, bldg.w - 32, bldg.h - 32);
+    g.lineStyle(1, 0xfacc15, 0.5);
+    g.strokeRect(14, 14, bldg.w - 32, bldg.h - 32);
+
+    // Doorway threshold on bottom or top edge
+    const doorLocalX = Math.floor((bldg.w - 4) / 2 - 14);
+    const doorLocalY = bldg.corner === 'nw' || bldg.corner === 'ne' ? bldg.h - 12 : 4;
+    g.fillStyle(0xfacc15, 0.95);
+    g.fillRect(doorLocalX, doorLocalY, 28, 8);
+
+    g.generateTexture(key, bldg.w, bldg.h);
+    g.destroy();
+    return key;
+  }
+
+  /**
+   * Generates a walkable interior room floor + walls + station pedestals.
+   */
+  public static generateInteriorRoomTexture(
+    scene: Phaser.Scene,
+    roomId: Exclude<RoomId, 'courtyard'>,
+    roomW: number,
+    roomH: number,
+    stations: InteriorStationDef[],
+    exitX: number,
+    exitY: number
+  ): string {
+    const key = `mp_room_${roomId}_${roomW}x${roomH}`;
+    if (scene.textures.exists(key)) return key;
+
+    const g = scene.make.graphics({ x: 0, y: 0 }, false);
+    const tile = 24;
+
+    // Warm interior stone/carpet floor
+    for (let y = 0; y < roomH; y += tile) {
+      for (let x = 0; x < roomW; x += tile) {
+        const even = (((x / tile) | 0) + ((y / tile) | 0)) % 2 === 0;
+        g.fillStyle(even ? 0xe9dcc6 : 0xdfd0b5, 1);
+        g.fillRect(x, y, tile, tile);
+
+        g.fillStyle(0xf7efe2, 0.65);
+        g.fillRect(x, y, tile, 1);
+        g.fillRect(x, y, 1, tile);
+      }
+    }
+
+    // Perimeter walls
+    const wallT = 48;
+    g.fillStyle(0x162032, 1);
+    g.fillRect(0, 0, roomW, wallT);
+    g.fillRect(0, roomH - wallT, roomW, wallT);
+    g.fillRect(0, 0, wallT, roomH);
+    g.fillRect(roomW - wallT, 0, wallT, roomH);
+
+    // Gold inner wall trim
+    g.lineStyle(2, 0xd4af37, 0.85);
+    g.strokeRect(wallT, wallT, roomW - wallT * 2, roomH - wallT * 2);
+
+    // Decorative micro-pixel shelves / pillars along top wall
+    for (let sx = 96; sx < roomW - 120; sx += 96) {
+      g.fillStyle(0x5c3d24, 1);
+      g.fillRect(sx, 14, 52, 20);
+      g.fillStyle(0xd4af37, 0.8);
+      g.fillRect(sx + 2, 16, 48, 2);
+    }
+
+    // Station pedestals
+    for (const st of stations) {
+      g.fillStyle(0x0f172a, 0.92);
+      g.fillRoundedRect(st.x - 24, st.y - 18, 48, 36, 6);
+      g.lineStyle(2, 0xfacc15, 0.95);
+      g.strokeRoundedRect(st.x - 24, st.y - 18, 48, 36, 6);
+      g.fillStyle(0xfacc15, 0.9);
+      g.fillRect(st.x - 10, st.y - 6, 20, 12);
+    }
+
+    // Exit mat
+    g.fillStyle(0xb45309, 0.92);
+    g.fillRoundedRect(exitX - 32, exitY - 12, 64, 24, 6);
+    g.lineStyle(2, 0xfde047, 0.9);
+    g.strokeRoundedRect(exitX - 32, exitY - 12, 64, 24, 6);
+
+    g.generateTexture(key, roomW, roomH);
     g.destroy();
     return key;
   }
