@@ -10,8 +10,8 @@ function hash2d(x: number, y: number): number {
 
 export class CourtyardArtGenerator {
   /**
-   * Generates a WorldBox-style high-density pixel-buffer Mataf courtyard floor
-   * using CanvasTexture ImageData with warm marble grain, bevels, and Tawaf rings.
+   * Generates a high-density pixel-buffer Mataf courtyard floor
+   * with warm cream marble slabs, subtle grain, and concentric Tawaf guide rings.
    */
   public static generateCourtyardGround(
     scene: Phaser.Scene,
@@ -20,7 +20,7 @@ export class CourtyardArtGenerator {
     kaabaCenterX: number,
     kaabaCenterY: number
   ): string {
-    const key = 'mp_courtyard_px_v3';
+    const key = 'mp_courtyard_px_v4';
     if (scene.textures.exists(key)) return key;
 
     const canvasTex = scene.textures.createCanvas(key, worldWidth, worldHeight);
@@ -45,42 +45,37 @@ export class CourtyardArtGenerator {
         const localX = x % slab;
         const parity = (slabX + slabY) % 2 === 0;
 
-        // Base warm cream marble tone
-        let r = parity ? 239 : 231;
-        let g = parity ? 225 : 213;
-        let b = parity ? 201 : 184;
+        let r = parity ? 240 : 231;
+        let g = parity ? 226 : 213;
+        let b = parity ? 202 : 185;
 
-        // Subtle slab edge bevel (top-left warm highlight, bottom-right stone seam)
         if (localX === 0 || localY === 0) {
-          r = Math.min(255, r + 11);
-          g = Math.min(255, g + 11);
-          b = Math.min(255, b + 10);
+          r = Math.min(255, r + 10);
+          g = Math.min(255, g + 10);
+          b = Math.min(255, b + 9);
         } else if (localX === slab - 1 || localY === slab - 1) {
-          r = Math.max(0, r - 28);
-          g = Math.max(0, g - 28);
-          b = Math.max(0, b - 26);
+          r = Math.max(0, r - 24);
+          g = Math.max(0, g - 24);
+          b = Math.max(0, b - 22);
         }
 
-        // Fine pixel-level mineral noise for WorldBox-like tactile texture
         const grain = hash2d(x, y);
-        if (grain > 0.72) {
+        if (grain > 0.74) {
           r = Math.min(255, r + 6);
           g = Math.min(255, g + 6);
           b = Math.min(255, b + 5);
         } else if (grain < 0.22) {
-          r = Math.max(0, r - 8);
-          g = Math.max(0, g - 8);
-          b = Math.max(0, b - 7);
+          r = Math.max(0, r - 7);
+          g = Math.max(0, g - 7);
+          b = Math.max(0, b - 6);
         }
 
-        // Concentric Tawaf guide rings around the Kaaba
         const dxK = x - kaabaCenterX;
         const dist = Math.hypot(dxK, dyK);
         for (const rad of rings) {
-          if (Math.abs(dist - rad) < 1.15) {
+          if (Math.abs(dist - rad) < 1.1) {
             const angle = Math.atan2(dyK, dxK);
-            const dash = Math.sin(angle * 48) > -0.35;
-            if (dash) {
+            if (Math.sin(angle * 48) > -0.35) {
               r = 198;
               g = 154;
               b = 64;
@@ -138,7 +133,6 @@ export class CourtyardArtGenerator {
       for (let x = 0; x < width; x++) {
         const idx = (y * width + x) * 4;
 
-        // Ground shadow (bottom-right)
         if (x >= 8 && y >= 12 && (x < bx || y < by)) {
           data[idx] = 56;
           data[idx + 1] = 44;
@@ -152,7 +146,6 @@ export class CourtyardArtGenerator {
           continue;
         }
 
-        // Gold door
         if (x >= doorX && x < doorX + doorW && y >= doorY && y < doorY + doorH) {
           const isFrame =
             x === doorX ||
@@ -182,7 +175,6 @@ export class CourtyardArtGenerator {
           continue;
         }
 
-        // Gold Hizam band
         if (y >= bandY && y < bandY + bandH) {
           if (y === bandY) {
             data[idx] = 254;
@@ -206,7 +198,6 @@ export class CourtyardArtGenerator {
           continue;
         }
 
-        // Kiswah weave + directional shading
         let r = 20;
         let g = 23;
         let b = 31;
@@ -222,13 +213,11 @@ export class CourtyardArtGenerator {
           b = Math.max(6, b - 14);
         }
 
-        // Top & left sunlit rim
         if (y === by || x === bx) {
           r = 92;
           g = 104;
           b = 122;
         } else if (y >= by + bh - 3 || x >= bx + bw - 3) {
-          // Bottom & right deep shade
           r = 6;
           g = 7;
           b = 10;
@@ -247,30 +236,56 @@ export class CourtyardArtGenerator {
   }
 
   /**
-   * Generates a multi-pixel shaded corner building with stone trim, roof pattern,
-   * arched/stepped facade, and warm threshold doorway.
+   * Generates a 2.5D-shaded pixel building with a pitched/stepped roof,
+   * front stone facade wall, arched windows/doorway, and entrance steps.
    */
   public static generateCornerBuildingTexture(
     scene: Phaser.Scene,
     bldg: CornerBuildingDef
   ): string {
-    const key = `mp_bldg_px_${bldg.id}_${bldg.w}x${bldg.h}`;
+    const key = `mp_bldg_25d_${bldg.id}_${bldg.w}x${bldg.h}`;
     if (scene.textures.exists(key)) return key;
 
-    const paletteByRoom: Record<
+    const themeByRoom: Record<
       Exclude<RoomId, 'courtyard'>,
-      { wall: [number, number, number]; roof: [number, number, number]; trim: [number, number, number] }
+      {
+        roofTop: [number, number, number];
+        roofShade: [number, number, number];
+        facade: [number, number, number];
+        trim: [number, number, number];
+      }
     > = {
-      quran_center: { wall: [30, 58, 95], roof: [18, 38, 66], trim: [212, 175, 55] },
-      library: { wall: [42, 54, 72], roof: [25, 34, 48], trim: [226, 185, 72] },
-      prayer_hall: { wall: [27, 67, 50], roof: [16, 44, 32], trim: [212, 175, 55] },
-      history_hall: { wall: [76, 52, 34], roof: [49, 33, 21], trim: [224, 178, 68] }
+      quran_center: {
+        roofTop: [34, 72, 118],
+        roofShade: [20, 44, 76],
+        facade: [232, 218, 190],
+        trim: [212, 175, 55]
+      },
+      library: {
+        roofTop: [56, 74, 98],
+        roofShade: [33, 45, 62],
+        facade: [235, 222, 196],
+        trim: [218, 178, 62]
+      },
+      prayer_hall: {
+        roofTop: [36, 86, 65],
+        roofShade: [21, 53, 40],
+        facade: [230, 217, 190],
+        trim: [212, 175, 55]
+      },
+      history_hall: {
+        roofTop: [104, 68, 42],
+        roofShade: [64, 41, 25],
+        facade: [234, 216, 186],
+        trim: [222, 176, 64]
+      }
     };
 
-    const pal =
-      paletteByRoom[bldg.roomId as Exclude<RoomId, 'courtyard'>] ?? {
-        wall: [30, 41, 59],
-        roof: [15, 23, 42],
+    const theme =
+      themeByRoom[bldg.roomId as Exclude<RoomId, 'courtyard'>] ?? {
+        roofTop: [45, 62, 88],
+        roofShade: [26, 37, 54],
+        facade: [232, 218, 190],
         trim: [212, 175, 55]
       };
 
@@ -283,21 +298,23 @@ export class CourtyardArtGenerator {
     const imgData = ctx.createImageData(bldg.w, bldg.h);
     const data = imgData.data;
 
-    const bodyW = bldg.w - 6;
-    const bodyH = bldg.h - 6;
+    const bodyW = bldg.w - 8;
+    const bodyH = bldg.h - 10;
+    const roofH = Math.floor(bodyH * 0.56);
+    const facadeTop = roofH;
+    const facadeBottom = bodyH;
     const doorCenterX = Math.floor(bodyW / 2);
-    const doorY = bldg.corner === 'nw' || bldg.corner === 'ne' ? bodyH - 10 : 2;
 
     for (let y = 0; y < bldg.h; y++) {
       for (let x = 0; x < bldg.w; x++) {
         const idx = (y * bldg.w + x) * 4;
 
-        // Cast shadow
-        if (x >= 6 && y >= 6 && (x >= bodyW || y >= bodyH)) {
-          data[idx] = 45;
-          data[idx + 1] = 36;
-          data[idx + 2] = 24;
-          data[idx + 3] = 72;
+        // Ground shadow on right & bottom
+        if (x >= 8 && y >= 10 && (x >= bodyW || y >= bodyH)) {
+          data[idx] = 52;
+          data[idx + 1] = 41;
+          data[idx + 2] = 27;
+          data[idx + 3] = 64;
           continue;
         }
 
@@ -306,47 +323,95 @@ export class CourtyardArtGenerator {
           continue;
         }
 
-        // Door threshold
-        if (
-          Math.abs(x - doorCenterX) <= 14 &&
-          y >= doorY &&
-          y < doorY + 8
-        ) {
-          data[idx] = 250;
-          data[idx + 1] = 204;
-          data[idx + 2] = 21;
+        // Front entrance steps
+        if (y >= facadeBottom - 6 && Math.abs(x - doorCenterX) <= 18) {
+          const stepTone = y >= facadeBottom - 3 ? 214 : 238;
+          data[idx] = stepTone;
+          data[idx + 1] = stepTone - 14;
+          data[idx + 2] = stepTone - 38;
           data[idx + 3] = 255;
           continue;
         }
 
-        const isOuterBorder = x < 3 || y < 3 || x >= bodyW - 3 || y >= bodyH - 3;
-        const isInnerRoof = x >= 12 && y >= 12 && x < bodyW - 12 && y < bodyH - 12;
-        const n = hash2d(x, y);
+        // Front stone facade wall (lower 2.5D face)
+        if (y >= facadeTop) {
+          let [r, g, b] = theme.facade;
 
-        let [r, g, b] = isInnerRoof ? pal.roof : pal.wall;
+          // Subtle stone course lines
+          if (y === facadeTop || (y - facadeTop) % 10 === 0) {
+            r -= 24;
+            g -= 22;
+            b -= 20;
+          }
 
-        if (isOuterBorder) {
-          [r, g, b] = pal.trim;
-          if (x < 2 || y < 2) {
-            r = Math.min(255, r + 24);
-            g = Math.min(255, g + 24);
-            b = Math.min(255, b + 20);
+          // Arched doorway in center
+          const dxDoor = Math.abs(x - doorCenterX);
+          const dyDoor = y - (facadeTop + 8);
+          if (dxDoor <= 10 && y >= facadeTop + 8 && y < facadeBottom - 6) {
+            const isArchTop =
+              y < facadeTop + 14 && dxDoor * dxDoor + dyDoor * dyDoor > 88;
+            if (!isArchTop) {
+              if (dxDoor >= 8 || y === facadeTop + 8) {
+                [r, g, b] = theme.trim;
+              } else {
+                r = 38;
+                g = 26;
+                b = 18;
+              }
+            }
+          } else {
+            // Side arched windows
+            for (const wx of [doorCenterX - 44, doorCenterX + 44]) {
+              if (
+                wx > 12 &&
+                wx < bodyW - 12 &&
+                Math.abs(x - wx) <= 6 &&
+                y >= facadeTop + 11 &&
+                y < facadeBottom - 12
+              ) {
+                if (Math.abs(x - wx) === 6 || y === facadeTop + 11) {
+                  [r, g, b] = theme.trim;
+                } else {
+                  r = 244;
+                  g = 197;
+                  b = 74;
+                }
+              }
+            }
           }
-        } else {
-          // Subtle micro-pixel masonry / roof tiles
-          if ((x % 16 === 0 || y % 16 === 0) && isInnerRoof) {
-            r = Math.max(0, r - 8);
-            g = Math.max(0, g - 8);
-            b = Math.max(0, b - 8);
-          }
+
+          const n = hash2d(x, y);
           if (n > 0.78) {
-            r = Math.min(255, r + 9);
-            g = Math.min(255, g + 9);
-            b = Math.min(255, b + 9);
-          } else if (n < 0.2) {
-            r = Math.max(0, r - 9);
-            g = Math.max(0, g - 9);
-            b = Math.max(0, b - 9);
+            r = Math.min(255, r + 5);
+            g = Math.min(255, g + 5);
+            b = Math.min(255, b + 5);
+          }
+
+          data[idx] = r;
+          data[idx + 1] = g;
+          data[idx + 2] = b;
+          data[idx + 3] = 255;
+          continue;
+        }
+
+        // Upper 2.5D roof with parapet & gold trim
+        const isParapet = x < 3 || y < 3 || x >= bodyW - 3 || y === roofH - 1;
+        let [r, g, b] = y < roofH * 0.65 ? theme.roofTop : theme.roofShade;
+
+        if (isParapet) {
+          [r, g, b] = theme.trim;
+        } else {
+          // Ribbed roof tiles
+          if (x % 12 === 0 || y % 8 === 0) {
+            r = Math.max(0, r - 10);
+            g = Math.max(0, g - 10);
+            b = Math.max(0, b - 10);
+          }
+          const n = hash2d(x, y);
+          if (n > 0.75) {
+            r = Math.min(255, r + 8);
+            g = Math.min(255, g + 8);
+            b = Math.min(255, b + 8);
           }
         }
 
