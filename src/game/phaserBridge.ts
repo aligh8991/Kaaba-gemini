@@ -1,4 +1,3 @@
-// src/game/phaserBridge.ts
 import Phaser from 'phaser';
 import {
   CharacterAppearanceConfig,
