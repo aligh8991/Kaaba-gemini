@@ -1,4 +1,3 @@
-// src/game/map/worldLayout.ts
 import { WORLD_INTERACTION_STATIONS } from '../../data/worldStationsData';
 import { WorldInteractionRecord } from '../../types/project';
 
@@ -35,11 +34,11 @@ export function createCourtyardLayout(): WorldLayoutData {
   const gridCols = Math.floor(worldWidth / navCellSize);
   const gridRows = Math.floor(worldHeight / navCellSize);
 
-  // Kaaba centered in upper-middle Mataf area
-  const kaabaW = 96;
-  const kaabaH = 84;
+  // Micro-pixel Kaaba centered in upper-middle Mataf area (128x112 = 14,336 pixels)
+  const kaabaW = 128;
+  const kaabaH = 112;
   const kaabaX = Math.floor(worldWidth / 2 - kaabaW / 2);
-  const kaabaY = 390;
+  const kaabaY = 376;
 
   const obstacles: WorldObstacle[] = [
     {
