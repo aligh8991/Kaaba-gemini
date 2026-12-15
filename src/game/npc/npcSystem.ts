@@ -1,15 +1,23 @@
 import Phaser from 'phaser';
+import { CharacterAppearanceConfig } from '../../types/project';
 import {
-  CharacterAppearanceConfig,
-  generateCharacterSprites
+  generateCharacterSprites,
+  GeneratedCharacterSpriteKeys
 } from '../character/characterAppearance';
-import { findGridPath, gridPathToWorldWaypoints, WorldPoint } from '../map/pathfinding';
-import { findNearestWalkableCell, WorldLayoutData } from '../map/worldLayout';
+import {
+  findGridPath,
+  gridPathToWorldWaypoints,
+  WorldPoint
+} from '../map/pathfinding';
+import {
+  findNearestWalkableCell,
+  WorldLayoutData
+} from '../map/worldLayout';
 
 interface RoamingNpcEntity {
   id: string;
   sprite: Phaser.GameObjects.Sprite;
-  textures: { idleKey: string; walkAKey: string; walkBKey: string };
+  textures: GeneratedCharacterSpriteKeys;
   waypoints: WorldPoint[];
   speed: number;
   animTimer: number;
@@ -18,8 +26,8 @@ interface RoamingNpcEntity {
 }
 
 /**
- * Non-interactive background pilgrims and visitors roaming permitted courtyard paths.
- * Strictly no conversations, menus, quests, or interaction triggers.
+ * Non-interactive background pilgrims roaming permitted courtyard paths.
+ * No dialogue trees, quests, or player-initiated NPC conversations.
  */
 export class RoamingNpcSystem {
   private npcs: RoamingNpcEntity[] = [];
@@ -34,18 +42,12 @@ export class RoamingNpcSystem {
 
   private collectPermittedWalkableCells(): void {
     const { walkableGrid, gridRows, gridCols, navCellSize } = this.layout;
-    const marginCells = 3;
-    const minC = marginCells;
-    const maxC = Math.max(minC + 1, gridCols - marginCells);
-    const minR = marginCells;
-    const maxR = Math.max(minR + 1, gridRows - marginCells);
-
-    for (let r = minR; r < maxR; r++) {
-      for (let c = minC; c < maxC; c++) {
+    for (let r = 4; r < gridRows - 4; r++) {
+      for (let c = 4; c < gridCols - 4; c++) {
         if (!walkableGrid[r]?.[c]) continue;
         const wx = c * navCellSize + navCellSize / 2;
         const wy = r * navCellSize + navCellSize / 2;
-        if (Math.hypot(wx - this.layout.spawnX, wy - this.layout.spawnY) < 56) {
+        if (Math.hypot(wx - this.layout.spawnX, wy - this.layout.spawnY) < 60) {
           continue;
         }
         this.walkableCells.push({ col: c, row: r });
@@ -53,7 +55,7 @@ export class RoamingNpcSystem {
     }
   }
 
-  public spawnCrowd(count = 26): void {
+  public spawnCrowd(count = 22): void {
     if (this.walkableCells.length < 2) return;
 
     const presets: CharacterAppearanceConfig[] = [
@@ -62,9 +64,7 @@ export class RoamingNpcSystem {
       { gender: 'male', skinTone: 'brown', headwear: 'cap_or_scarf_soft', attireDetail: 'bordered' },
       { gender: 'female', skinTone: 'light', headwear: 'hood_or_shawl_gold', attireDetail: 'layered' },
       { gender: 'male', skinTone: 'light', headwear: 'natural', attireDetail: 'layered' },
-      { gender: 'female', skinTone: 'deep', headwear: 'cap_or_scarf_soft', attireDetail: 'classic' },
-      { gender: 'male', skinTone: 'tan', headwear: 'hood_or_shawl_gold', attireDetail: 'classic' },
-      { gender: 'female', skinTone: 'olive', headwear: 'natural', attireDetail: 'bordered' }
+      { gender: 'female', skinTone: 'deep', headwear: 'cap_or_scarf_soft', attireDetail: 'classic' }
     ];
 
     for (let i = 0; i < count; i++) {
@@ -74,7 +74,7 @@ export class RoamingNpcSystem {
       const x = cell.col * this.layout.navCellSize + this.layout.navCellSize / 2;
       const y = cell.row * this.layout.navCellSize + this.layout.navCellSize / 2;
       const preset = presets[i % presets.length];
-      const textures = generateCharacterSprites(this.scene, preset, `npc_crowd_${i}`);
+      const textures = generateCharacterSprites(this.scene, preset, `npc_${i}`);
 
       const sprite = this.scene.add
         .sprite(x, y, textures.idleKey)
@@ -86,13 +86,13 @@ export class RoamingNpcSystem {
         sprite,
         textures,
         waypoints: [],
-        speed: 48 + (i % 5) * 11,
+        speed: 46 + (i % 4) * 10,
         animTimer: (i % 4) * 0.05,
         stepToggle: i % 2 === 0,
-        pauseTimer: 0.25 + (i % 4) * 0.35
+        pauseTimer: 0.3 + (i % 4) * 0.35
       };
 
-      this.assignNewDestination(entity);
+      this.assignDestination(entity);
       this.npcs.push(entity);
     }
   }
@@ -105,13 +105,13 @@ export class RoamingNpcSystem {
         npc.pauseTimer -= dt;
         npc.sprite.setTexture(npc.textures.idleKey);
         if (npc.pauseTimer <= 0) {
-          this.assignNewDestination(npc);
+          this.assignDestination(npc);
         }
         continue;
       }
 
       if (npc.waypoints.length === 0) {
-        npc.pauseTimer = 0.8 + Math.random() * 1.4;
+        npc.pauseTimer = 0.8 + Math.random() * 1.2;
         npc.sprite.setTexture(npc.textures.idleKey);
         continue;
       }
@@ -154,23 +154,20 @@ export class RoamingNpcSystem {
 
   private pickRandomCell(): { col: number; row: number } | null {
     if (this.walkableCells.length === 0) return null;
-    const idx = Math.floor(Math.random() * this.walkableCells.length);
-    return this.walkableCells[idx];
+    return this.walkableCells[Math.floor(Math.random() * this.walkableCells.length)];
   }
 
-  private assignNewDestination(npc: RoamingNpcEntity): void {
+  private assignDestination(npc: RoamingNpcEntity): void {
     const cellSize = this.layout.navCellSize;
     const startCol = Math.floor(npc.sprite.x / cellSize);
     const startRow = Math.floor(npc.sprite.y / cellSize);
     const start = findNearestWalkableCell(this.layout.walkableGrid, startCol, startRow, 3);
     const goal = this.pickRandomCell();
-
     if (!start || !goal) {
       npc.waypoints = [];
       return;
     }
-
     const path = findGridPath(this.layout.walkableGrid, start, goal);
-    npc.waypoints = gridPathToWorldWaypoints(path.slice(0, 32), cellSize);
+    npc.waypoints = gridPathToWorldWaypoints(path.slice(0, 28), cellSize);
   }
 }
