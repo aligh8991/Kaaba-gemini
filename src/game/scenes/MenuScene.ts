@@ -129,7 +129,7 @@ export class MenuScene extends Phaser.Scene {
 
     ctaHit.on('pointerup', () => {
       EventBus.emit(GameEvents.START_WORLD);
-      this.scene.start('WorldPlaceholderScene');
+      this.scene.start('WorldScene');
     });
   }
 }
