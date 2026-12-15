@@ -28,50 +28,47 @@ export interface SourceReference {
   authorOrBody_en: string;
   authorOrBody_ar: string;
   editionOrDetail?: string;
-  urlOrNote?: string;
 }
 
-export type EducationalContentType = 'quran' | 'prayer_lesson' | 'article';
-export type ReviewStatus = 'draft' | 'source_verified' | 'published';
+export type RoomId =
+  | 'courtyard'
+  | 'quran_center'
+  | 'library'
+  | 'prayer_hall'
+  | 'history_hall';
 
-export interface EducationalContentRecord {
+export type EducationalModuleId =
+  | 'quran_center'
+  | 'prayer_education'
+  | 'encyclopedia'
+  | 'islamic_history';
+
+export interface InteriorStationDef {
   id: string;
-  content_type: EducationalContentType;
   title_en: string;
   title_ar: string;
-  summary_en: string;
-  summary_ar: string;
-  category_id: string;
-  source_references: SourceReference[];
-  review_status: ReviewStatus;
-  updated_at: string;
+  x: number;
+  y: number;
+  radius: number;
+  module: EducationalModuleId;
+  topicId?: string;
 }
 
-export interface CategoryRecord {
+export interface CornerBuildingDef {
   id: string;
+  roomId: RoomId;
+  corner: 'nw' | 'ne' | 'sw' | 'se';
   name_en: string;
   name_ar: string;
-  description_en: string;
-  description_ar: string;
-  parent_category_id?: string;
-  display_order: number;
-}
-
-export type WorldInteractionType = 'station' | 'zone' | 'entrance';
-export type PresentationType = 'fullscreen' | 'overlay';
-
-export interface WorldInteractionRecord {
-  id: string;
-  map_object_id: string;
-  interaction_type: WorldInteractionType;
-  display_name_en: string;
-  display_name_ar: string;
-  world_x: number;
-  world_y: number;
-  interaction_radius: number;
-  presentation_type: PresentationType;
-  target_module: 'quran_center' | 'prayer_education' | 'encyclopedia';
-  linked_topic_id?: string;
+  /** Exterior building footprint in courtyard world coordinates */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Doorway position in courtyard world coordinates where the player enters */
+  doorX: number;
+  doorY: number;
+  enterRadius: number;
 }
 
 /**
@@ -87,7 +84,6 @@ export interface QuranVerseRecord {
   readonly script_standard: 'KFGQPC Uthmani Hafs';
   readonly source_attribution_en: string;
   readonly source_attribution_ar: string;
-  readonly license_note: string;
 }
 
 export interface QuranTranslationRecord {
@@ -120,9 +116,29 @@ export interface PrayerLessonRecord {
   references: SourceReference[];
 }
 
-export type ActivePanelId =
+export interface HistoryMilestoneRecord {
+  id: string;
+  era_en: string;
+  era_ar: string;
+  title_en: string;
+  title_ar: string;
+  summary_en: string;
+  summary_ar: string;
+  references: SourceReference[];
+}
+
+export type ActiveOverlayId =
   | null
-  | 'encyclopedia'
   | 'quran_center'
   | 'prayer_education'
+  | 'encyclopedia'
+  | 'islamic_history'
   | 'settings';
+
+export interface NearbyPromptState {
+  kind: 'enter_building' | 'exit_room' | 'station';
+  title_en: string;
+  title_ar: string;
+  targetRoom?: RoomId;
+  targetModule?: EducationalModuleId;
+}
