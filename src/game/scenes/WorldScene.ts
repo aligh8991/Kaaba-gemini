@@ -87,7 +87,7 @@ export class WorldScene extends Phaser.Scene {
     this.playerSprites = generateCharacterSprites(this, appearance, 'player_world');
 
     this.lightingOverlay = this.add
-      .rectangle(0, 0, width * 2, height * 2, 0x060f26, 0)
+      .rectangle(0, 0, Math.max(width, 1200) * 2, Math.max(height, 1200) * 2, 0x060f26, 0)
       .setOrigin(0, 0)
       .setScrollFactor(0)
       .setDepth(15);
@@ -145,7 +145,7 @@ export class WorldScene extends Phaser.Scene {
       roomId === 'courtyard' ? createCourtyardLayout() : createInteriorLayout(roomId);
 
     this.cameras.main.setBounds(0, 0, this.layout.worldWidth, this.layout.worldHeight);
-    this.cameras.main.setZoom(roomId === 'courtyard' ? 0.9 : 1.05);
+    this.cameras.main.setZoom(roomId === 'courtyard' ? 0.85 : 1.05);
 
     this.worldContainer = this.add.container(0, 0).setDepth(1);
     this.warmLightsContainer = this.add.container(0, 0).setDepth(14);
@@ -186,10 +186,12 @@ export class WorldScene extends Phaser.Scene {
   private createWarmPoolGraphics(x: number, y: number, radius: number): Phaser.GameObjects.Graphics {
     const g = this.add.graphics().setPosition(x, y);
     g.setBlendMode(Phaser.BlendModes.ADD);
-    g.fillStyle(0xfbbf24, 0.16);
+    g.fillStyle(0xf59e0b, 0.08);
     g.fillCircle(0, 0, radius);
-    g.fillStyle(0xfde68a, 0.22);
-    g.fillCircle(0, 0, Math.round(radius * 0.58));
+    g.fillStyle(0xfbbf24, 0.11);
+    g.fillCircle(0, 0, Math.round(radius * 0.68));
+    g.fillStyle(0xfef08a, 0.14);
+    g.fillCircle(0, 0, Math.round(radius * 0.38));
     return g;
   }
 
@@ -202,14 +204,14 @@ export class WorldScene extends Phaser.Scene {
         this.createWarmPoolGraphics(
           kaabaObs.x + kaabaObs.w / 2,
           kaabaObs.y + kaabaObs.h / 2,
-          145
+          150
         )
       );
     }
 
     for (const bldg of this.layout.buildings) {
       this.warmLightsContainer.add(
-        this.createWarmPoolGraphics(bldg.doorX, bldg.doorY, 68)
+        this.createWarmPoolGraphics(bldg.doorX, bldg.doorY, 64)
       );
     }
   }
@@ -217,7 +219,7 @@ export class WorldScene extends Phaser.Scene {
   private buildWarmInteriorLights(roomId: Exclude<RoomId, 'courtyard'>): void {
     if (!this.warmLightsContainer) return;
     for (const st of INTERIOR_STATIONS[roomId]) {
-      this.warmLightsContainer.add(this.createWarmPoolGraphics(st.x, st.y, 64));
+      this.warmLightsContainer.add(this.createWarmPoolGraphics(st.x, st.y, 62));
     }
   }
 
@@ -274,13 +276,13 @@ export class WorldScene extends Phaser.Scene {
 
       const label = locale === 'ar' ? bldg.name_ar : bldg.name_en;
       const txt = this.add
-        .text(bldg.x + bldg.w / 2, bldg.y + bldg.h / 2, label, {
+        .text(bldg.x + bldg.w / 2, bldg.y - 12, label, {
           fontFamily: UI_FONT,
           fontSize: '12px',
           fontStyle: '700',
           color: '#fef08a',
-          backgroundColor: 'rgba(6, 15, 38, 0.9)',
-          padding: { x: 7, y: 4 }
+          backgroundColor: 'rgba(6, 15, 38, 0.92)',
+          padding: { x: 7, y: 3 }
         })
         .setOrigin(0.5)
         .setDepth(6);
@@ -315,7 +317,7 @@ export class WorldScene extends Phaser.Scene {
           fontSize: '12px',
           fontStyle: '600',
           color: '#fef08a',
-          backgroundColor: 'rgba(6, 15, 38, 0.9)',
+          backgroundColor: 'rgba(6, 15, 38, 0.92)',
           padding: { x: 7, y: 3 }
         })
         .setOrigin(0.5)
@@ -331,7 +333,7 @@ export class WorldScene extends Phaser.Scene {
         fontSize: '12px',
         fontStyle: '600',
         color: '#fde047',
-        backgroundColor: 'rgba(6, 15, 38, 0.9)',
+        backgroundColor: 'rgba(6, 15, 38, 0.92)',
         padding: { x: 8, y: 3 }
       })
       .setOrigin(0.5)
@@ -482,7 +484,7 @@ export class WorldScene extends Phaser.Scene {
 
     if (this.lightingOverlay) {
       const alpha =
-        this.currentRoom === 'courtyard' ? state.overlayAlpha : state.overlayAlpha * 0.45;
+        this.currentRoom === 'courtyard' ? state.overlayAlpha * 0.65 : state.overlayAlpha * 0.3;
       this.lightingOverlay.setFillStyle(state.overlayColor, alpha);
     }
 
@@ -524,10 +526,9 @@ export class WorldScene extends Phaser.Scene {
   private createHud(width: number, height: number, locale: LocaleCode): void {
     const strings = getStrings(locale);
 
-    // Non-overlapping top bar: MENU on left, compact Day/Night + Clock pill on right
-    const pad = 12;
+    const pad = 10;
     const topH = 40;
-    const menuW = 78;
+    const menuW = 74;
 
     const menuBg = this.add.graphics().setScrollFactor(0).setDepth(20);
     menuBg.fillStyle(0x060f26, 0.96);
@@ -551,10 +552,9 @@ export class WorldScene extends Phaser.Scene {
       EventBus.emit(GameEvents.RETURN_MENU);
     });
 
-    const rightGroupW = Math.min(224, Math.max(176, width - pad * 3 - menuW));
     const toggleW = 54;
     const gap = 6;
-    const badgeW = Math.max(108, rightGroupW - toggleW - gap);
+    const badgeW = Math.min(186, Math.max(124, width - pad * 3 - menuW - toggleW - gap));
     const badgeX = width - pad - badgeW;
     const toggleX = badgeX - gap - toggleW;
 
