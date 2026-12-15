@@ -3,7 +3,6 @@ import { getStrings, LocaleCode } from '../../i18n/strings';
 import { MicroPixelGenerator } from '../art/microPixelGenerator';
 
 export class PreloadScene extends Phaser.Scene {
-  private statusText?: Phaser.GameObjects.Text;
   private barFill?: Phaser.GameObjects.Graphics;
 
   constructor() {
@@ -26,7 +25,7 @@ export class PreloadScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    this.statusText = this.add
+    this.add
       .text(width / 2, height * 0.5, strings.loading, {
         fontSize: '15px',
         color: '#cbd5e1',
