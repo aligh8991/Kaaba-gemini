@@ -281,13 +281,17 @@ export class WorldScene extends Phaser.Scene {
     this.groundImage = this.add.image(0, 0, groundKey).setOrigin(0, 0).setDepth(0);
     this.worldContainer.add(this.groundImage);
 
-    // Subtle courtyard lamp posts
+    // Grounded courtyard lamp posts with base shadow, iron post, and warm lantern head
     for (const lamp of this.getCourtyardLampPositions()) {
       const lg = this.add.graphics().setDepth(2);
-      lg.fillStyle(0x1e293b, 0.9);
-      lg.fillRect(lamp.x - 2, lamp.y - 2, 4, 4);
-      lg.fillStyle(0xfacc15, 0.95);
-      lg.fillCircle(lamp.x, lamp.y, 4);
+      lg.fillStyle(0x362a1d, 0.34);
+      lg.fillEllipse(lamp.x + 2, lamp.y + 4, 10, 5);
+      lg.fillStyle(0x162032, 1);
+      lg.fillRect(lamp.x - 2, lamp.y - 3, 4, 6);
+      lg.fillStyle(0xfacc15, 1);
+      lg.fillRect(lamp.x - 2, lamp.y - 4, 5, 4);
+      lg.fillStyle(0xfef08a, 1);
+      lg.fillRect(lamp.x - 1, lamp.y - 3, 2, 2);
       this.worldContainer.add(lg);
     }
 
@@ -319,19 +323,25 @@ export class WorldScene extends Phaser.Scene {
       } else if (obs.kind === 'arcade_wall' || obs.kind === 'column') {
         const g = this.add.graphics().setDepth(2);
         if (obs.kind === 'arcade_wall') {
-          g.fillStyle(0x1b283b, 1);
+          g.fillStyle(0x142033, 1);
           g.fillRect(obs.x, obs.y, obs.w, obs.h);
-          g.lineStyle(1.5, 0xd4af37, 0.65);
+          g.fillStyle(0x233552, 1);
+          g.fillRect(obs.x, obs.y, obs.w, 12);
+          g.lineStyle(1.5, 0xd4af37, 0.85);
           g.strokeRect(obs.x + 1, obs.y + 1, obs.w - 2, obs.h - 2);
         } else {
-          // Capital + base + shaded column shaft
-          g.fillStyle(0xc8b596, 1);
+          // Ground shadow + base + directional column shaft + capital
+          g.fillStyle(0x362a1d, 0.32);
+          g.fillRect(obs.x + 3, obs.y + 4, obs.w, obs.h);
+          g.fillStyle(0xb8a382, 1);
           g.fillRect(obs.x - 2, obs.y + obs.h - 4, obs.w + 4, 4);
-          g.fillStyle(0xe8dac2, 1);
-          g.fillRect(obs.x, obs.y + 3, obs.w, obs.h - 7);
-          g.fillStyle(0xf5e9d4, 1);
+          g.fillStyle(0xeadbc2, 1);
+          g.fillRect(obs.x, obs.y + 3, obs.w - 4, obs.h - 7);
+          g.fillStyle(0xc8b393, 1);
+          g.fillRect(obs.x + obs.w - 4, obs.y + 3, 4, obs.h - 7);
+          g.fillStyle(0xf8efe0, 1);
           g.fillRect(obs.x - 2, obs.y, obs.w + 4, 4);
-          g.lineStyle(1, 0x8a785d, 0.8);
+          g.lineStyle(1, 0x7d6b52, 0.9);
           g.strokeRect(obs.x, obs.y, obs.w, obs.h);
         }
         this.worldContainer.add(g);
