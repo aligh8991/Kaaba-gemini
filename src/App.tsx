@@ -3,19 +3,20 @@ import React, { useEffect, useRef, useState } from 'react';
 import { DEFAULT_APPEARANCE } from './game/character/characterAppearance';
 import { EventBus, GameEvents } from './game/events/EventBus';
 import { KaabaGameController } from './game/phaserBridge';
-import { getStrings } from './i18n/strings';
+import { applyDocumentLocale, getStrings } from './i18n/strings';
 import {
-  ActivePanelId,
+  ActiveOverlayId,
   AudioCategoryId,
   AudioSettingsMap,
   CharacterAppearanceConfig,
   LocaleCode,
-  WorldInteractionRecord
+  NearbyPromptState
 } from './types/project';
 import { MenuScreen } from './ui/components/MenuScreen';
 import { QuranCenterModal } from './ui/components/QuranCenterModal';
 import { PrayerEducationModal } from './ui/components/PrayerEducationModal';
 import { EncyclopediaModal } from './ui/components/EncyclopediaModal';
+import { IslamicHistoryModal } from './ui/components/IslamicHistoryModal';
 import { SettingsModal } from './ui/components/SettingsModal';
 
 const DEFAULT_AUDIO: AudioSettingsMap = {
@@ -32,17 +33,16 @@ export const App: React.FC = () => {
   const [locale, setLocale] = useState<LocaleCode>('en');
   const [appearance, setAppearance] = useState<CharacterAppearanceConfig>(DEFAULT_APPEARANCE);
   const [inWorld, setInWorld] = useState<boolean>(false);
-  const [nearbyStation, setNearbyStation] = useState<WorldInteractionRecord | null>(null);
-  const [activePanel, setActivePanel] = useState<ActivePanelId>(null);
+  const [nearbyPrompt, setNearbyPrompt] = useState<NearbyPromptState | null>(null);
+  const [activeOverlay, setActiveOverlay] = useState<ActiveOverlayId>(null);
   const [audioState, setAudioState] = useState<AudioSettingsMap>(DEFAULT_AUDIO);
 
   const s = getStrings(locale);
   const isAr = locale === 'ar';
 
   useEffect(() => {
-    document.documentElement.lang = locale;
-    document.documentElement.dir = isAr ? 'rtl' : 'ltr';
-  }, [locale, isAr]);
+    applyDocumentLocale(locale);
+  }, [locale]);
 
   useEffect(() => {
     if (!inWorld || !hostRef.current) return;
@@ -58,17 +58,22 @@ export const App: React.FC = () => {
 
     const offMenu = EventBus.on(GameEvents.RETURN_MENU, () => {
       setInWorld(false);
-      setActivePanel(null);
-      setNearbyStation(null);
+      setActiveOverlay(null);
+      setNearbyPrompt(null);
     });
 
-    const offNearby = EventBus.on(GameEvents.NEARBY_INTERACTION_CHANGED, (station) => {
-      setNearbyStation(station);
+    const offPrompt = EventBus.on(GameEvents.NEARBY_PROMPT_CHANGED, (prompt) => {
+      setNearbyPrompt(prompt);
+    });
+
+    const offOpenModule = EventBus.on(GameEvents.OPEN_MODULE, (mod) => {
+      setActiveOverlay(mod);
     });
 
     return () => {
       offMenu();
-      offNearby();
+      offPrompt();
+      offOpenModule();
       ctrl.destroy();
       controllerRef.current = null;
     };
@@ -84,10 +89,6 @@ export const App: React.FC = () => {
   const handleChangeAppearance = (next: CharacterAppearanceConfig) => {
     setAppearance(next);
     controllerRef.current?.setAppearance(next);
-  };
-
-  const handleEnterCourtyard = () => {
-    setInWorld(true);
   };
 
   const handleToggleDayNight = () => {
@@ -112,9 +113,15 @@ export const App: React.FC = () => {
     }
   };
 
+  const promptActionLabel =
+    nearbyPrompt?.kind === 'enter_building'
+      ? s.enterBuildingAction
+      : nearbyPrompt?.kind === 'exit_room'
+        ? s.exitRoomAction
+        : s.inspectStationAction;
+
   return (
     <div className="app-shell">
-      {/* Portrait-only guard on landscape small screens */}
       <div className="landscape-guard" dir={isAr ? 'rtl' : 'ltr'}>
         <h2 style={{ margin: '0 0 8px', color: 'var(--accent-gold-bright)' }}>
           {s.landscapeNoticeTitle}
@@ -131,65 +138,19 @@ export const App: React.FC = () => {
             appearance={appearance}
             onToggleLocale={handleToggleLocale}
             onChangeAppearance={handleChangeAppearance}
-            onEnterCourtyard={handleEnterCourtyard}
+            onEnterCourtyard={() => setInWorld(true)}
           />
         ) : (
           <>
             <div ref={hostRef} className="phaser-host" />
 
-            {/* Quick-access React triggers for Encyclopedia & Settings */}
-            <div
-              dir={isAr ? 'rtl' : 'ltr'}
-              style={{
-                position: 'absolute',
-                top: '66px',
-                insetInlineStart: '12px',
-                zIndex: 25,
-                display: 'flex',
-                gap: '8px'
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => setActivePanel('encyclopedia')}
-                style={{
-                  padding: '7px 11px',
-                  borderRadius: '9px',
-                  border: '1px solid var(--border-subtle)',
-                  background: 'rgba(11, 19, 32, 0.92)',
-                  color: 'var(--accent-gold-bright)',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
-              >
-                {isAr ? 'الموسوعة' : 'Encyclopedia'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActivePanel('settings')}
-                style={{
-                  padding: '7px 11px',
-                  borderRadius: '9px',
-                  border: '1px solid var(--border-subtle)',
-                  background: 'rgba(11, 19, 32, 0.92)',
-                  color: '#f8fafc',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
-              >
-                {isAr ? 'الإعدادات' : 'Settings'}
-              </button>
-            </div>
-
-            {/* Contextual station prompt when player is near a station */}
-            {nearbyStation && (
+            {/* Contextual prompt only when near a corner building door, interior station, or exit */}
+            {nearbyPrompt && (
               <div
                 dir={isAr ? 'rtl' : 'ltr'}
                 style={{
                   position: 'absolute',
-                  bottom: '64px',
+                  bottom: '60px',
                   left: '50%',
                   transform: 'translateX(-50%)',
                   zIndex: 25,
@@ -205,12 +166,12 @@ export const App: React.FC = () => {
                   gap: '10px'
                 }}
               >
-                <div style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc' }}>
-                  {isAr ? nearbyStation.display_name_ar : nearbyStation.display_name_en}
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#f8fafc' }}>
+                  {isAr ? nearbyPrompt.title_ar : nearbyPrompt.title_en}
                 </div>
                 <button
                   type="button"
-                  onClick={() => setActivePanel(nearbyStation.target_module)}
+                  onClick={() => EventBus.emit(GameEvents.ACTIVATE_PROMPT)}
                   style={{
                     padding: '7px 14px',
                     borderRadius: '8px',
@@ -223,27 +184,30 @@ export const App: React.FC = () => {
                     flexShrink: 0
                   }}
                 >
-                  {s.interactButton}
+                  {promptActionLabel}
                 </button>
               </div>
             )}
           </>
         )}
 
-        {activePanel === 'quran_center' && (
-          <QuranCenterModal locale={locale} onClose={() => setActivePanel(null)} />
+        {activeOverlay === 'quran_center' && (
+          <QuranCenterModal locale={locale} onClose={() => setActiveOverlay(null)} />
         )}
-        {activePanel === 'prayer_education' && (
-          <PrayerEducationModal locale={locale} onClose={() => setActivePanel(null)} />
+        {activeOverlay === 'prayer_education' && (
+          <PrayerEducationModal locale={locale} onClose={() => setActiveOverlay(null)} />
         )}
-        {activePanel === 'encyclopedia' && (
+        {activeOverlay === 'encyclopedia' && (
           <EncyclopediaModal
             locale={locale}
-            onOpenModule={(panel) => setActivePanel(panel)}
-            onClose={() => setActivePanel(null)}
+            onOpenModule={(panel) => setActiveOverlay(panel)}
+            onClose={() => setActiveOverlay(null)}
           />
         )}
-        {activePanel === 'settings' && (
+        {activeOverlay === 'islamic_history' && (
+          <IslamicHistoryModal locale={locale} onClose={() => setActiveOverlay(null)} />
+        )}
+        {activeOverlay === 'settings' && (
           <SettingsModal
             locale={locale}
             audioState={audioState}
@@ -251,7 +215,7 @@ export const App: React.FC = () => {
             onToggleDayNight={handleToggleDayNight}
             onSetVolume={handleSetVolume}
             onToggleMute={handleToggleMute}
-            onClose={() => setActivePanel(null)}
+            onClose={() => setActiveOverlay(null)}
           />
         )}
       </div>
