@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
+import { INTERIOR_STATIONS } from '../../data/worldBuildingsData';
 import { getStrings } from '../../i18n/strings';
 import {
   CharacterAppearanceConfig,
   LocaleCode,
-  WorldInteractionRecord
+  NearbyPromptState,
+  RoomId
 } from '../../types/project';
 import { AmbientAudioSystem } from '../audio/ambientAudioSystem';
 import { CourtyardArtGenerator } from '../art/courtyardArtGenerator';
@@ -25,6 +27,7 @@ import {
 } from '../map/pathfinding';
 import {
   createCourtyardLayout,
+  createInteriorLayout,
   findNearestWalkableCell,
   WorldLayoutData
 } from '../map/worldLayout';
@@ -34,7 +37,9 @@ const HUD_FONT =
   '"Inter", "Noto Sans Arabic", system-ui, -apple-system, sans-serif';
 
 export class WorldScene extends Phaser.Scene {
+  private currentRoom: RoomId = 'courtyard';
   private layout!: WorldLayoutData;
+  private worldContainer?: Phaser.GameObjects.Container;
   private player?: Phaser.GameObjects.Sprite;
   private playerSprites?: { idleKey: string; walkAKey: string; walkBKey: string };
   private targetMarker?: Phaser.GameObjects.Graphics;
@@ -53,7 +58,7 @@ export class WorldScene extends Phaser.Scene {
   private manualHour = 12;
   private timeBadgeText?: Phaser.GameObjects.Text;
   private dayNightText?: Phaser.GameObjects.Text;
-  private activeNearbyStation: WorldInteractionRecord | null = null;
+  private activePrompt: NearbyPromptState | null = null;
 
   private activePointers = new Map<number, { x: number; y: number }>();
   private isPinching = false;
@@ -67,15 +72,9 @@ export class WorldScene extends Phaser.Scene {
   }
 
   public create(): void {
-    this.layout = createCourtyardLayout();
-    this.waypoints = [];
-    this.activePointers.clear();
-    this.isPinching = false;
-    this.lastPinchDistance = 0;
-    this.activeNearbyStation = null;
+    this.currentRoom = 'courtyard';
     this.useMakkahTime = true;
     this.manualHour = getMakkahHourFloat();
-
     this.input.addPointer(2);
 
     const { width, height } = this.scale;
@@ -84,35 +83,17 @@ export class WorldScene extends Phaser.Scene {
       (this.game.registry.get('appearance') as CharacterAppearanceConfig | undefined) ??
       DEFAULT_APPEARANCE;
 
-    this.cameras.main.setBounds(0, 0, this.layout.worldWidth, this.layout.worldHeight);
-    this.cameras.main.setZoom(0.9);
-
-    this.buildMicroPixelWorld(locale);
-    this.targetMarker = this.add.graphics().setDepth(4);
-
-    this.npcSystem = new RoamingNpcSystem(this, this.layout);
-    this.npcSystem.spawnCrowd(22);
-
-    this.ambientLife = new AmbientLifeSystem(this, this.layout);
-    this.ambientLife.spawnAll();
-
     this.playerSprites = generateCharacterSprites(this, appearance, 'player_world');
-    this.player = this.add
-      .sprite(this.layout.spawnX, this.layout.spawnY, this.playerSprites.idleKey)
-      .setOrigin(0.5, 0.78)
-      .setDepth(5);
-
-    this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
 
     this.lightingOverlay = this.add
       .rectangle(0, 0, width * 2, height * 2, 0x000000, 0)
       .setOrigin(0, 0)
       .setScrollFactor(0)
       .setDepth(15);
-    this.applyLighting(locale);
 
     this.setupInputHandlers();
     this.createHud(width, height, locale);
+    this.loadRoom('courtyard', locale);
 
     const offToggle = EventBus.on(GameEvents.TOGGLE_DAY_NIGHT, () => {
       const currentLocale =
@@ -120,52 +101,197 @@ export class WorldScene extends Phaser.Scene {
       this.toggleDayNight(currentLocale);
     });
 
+    const offActivatePrompt = EventBus.on(GameEvents.ACTIVATE_PROMPT, () => {
+      const currentLocale =
+        (this.game.registry.get('locale') as LocaleCode | undefined) ?? 'en';
+      this.activateCurrentPrompt(currentLocale);
+    });
+
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       offToggle();
+      offActivatePrompt();
       this.cleanupInputHandlers();
-      this.npcSystem?.destroy();
-      this.ambientLife?.destroy();
+      this.teardownRoom();
       this.audioSystem.destroy();
-      EventBus.emit(GameEvents.NEARBY_INTERACTION_CHANGED, null);
+      EventBus.emit(GameEvents.NEARBY_PROMPT_CHANGED, null);
     });
   }
 
-  private buildMicroPixelWorld(locale: LocaleCode): void {
-    const groundKey = CourtyardArtGenerator.generateCourtyardGround(this, this.layout);
-    this.add.image(0, 0, groundKey).setOrigin(0, 0).setDepth(0);
+  private teardownRoom(): void {
+    this.waypoints = [];
+    this.activePrompt = null;
+    EventBus.emit(GameEvents.NEARBY_PROMPT_CHANGED, null);
+    this.npcSystem?.destroy();
+    this.npcSystem = undefined;
+    this.ambientLife?.destroy();
+    this.ambientLife = undefined;
+    this.worldContainer?.destroy(true);
+    this.worldContainer = undefined;
+    this.player = undefined;
+    this.targetMarker = undefined;
+  }
 
+  public loadRoom(roomId: RoomId, locale: LocaleCode, spawnOverride?: { x: number; y: number }): void {
+    this.teardownRoom();
+    this.currentRoom = roomId;
+    this.layout =
+      roomId === 'courtyard' ? createCourtyardLayout() : createInteriorLayout(roomId);
+
+    this.cameras.main.setBounds(0, 0, this.layout.worldWidth, this.layout.worldHeight);
+    this.cameras.main.setZoom(roomId === 'courtyard' ? 0.9 : 1.05);
+
+    this.worldContainer = this.add.container(0, 0).setDepth(1);
+    this.targetMarker = this.add.graphics().setDepth(4);
+    this.worldContainer.add(this.targetMarker);
+
+    if (roomId === 'courtyard') {
+      this.buildCourtyardVisuals(locale);
+      this.ambientLife = new AmbientLifeSystem(
+        this,
+        this.layout.worldWidth,
+        this.layout.worldHeight
+      );
+      this.ambientLife.spawnAll(8, 12);
+    } else {
+      this.buildInteriorVisuals(roomId, locale);
+    }
+
+    const startX = spawnOverride?.x ?? this.layout.spawnX;
+    const startY = spawnOverride?.y ?? this.layout.spawnY;
+
+    this.player = this.add
+      .sprite(startX, startY, this.playerSprites!.idleKey)
+      .setOrigin(0.5, 0.78)
+      .setDepth(5);
+    this.worldContainer.add(this.player);
+
+    this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
+
+    this.npcSystem = new RoamingNpcSystem(this, this.layout);
+    this.npcSystem.spawnCrowd(roomId === 'courtyard' ? 22 : 6, this.worldContainer);
+
+    this.applyLighting(locale);
+  }
+
+  private buildCourtyardVisuals(locale: LocaleCode): void {
+    if (!this.worldContainer) return;
+
+    const kaabaObs = this.layout.obstacles.find((o) => o.kind === 'kaaba');
+    const kaabaCx = kaabaObs ? kaabaObs.x + kaabaObs.w / 2 : this.layout.worldWidth / 2;
+    const kaabaCy = kaabaObs ? kaabaObs.y + kaabaObs.h / 2 : 432;
+
+    const groundKey = CourtyardArtGenerator.generateCourtyardGround(
+      this,
+      this.layout.worldWidth,
+      this.layout.worldHeight,
+      kaabaCx,
+      kaabaCy
+    );
+    this.worldContainer.add(this.add.image(0, 0, groundKey).setOrigin(0, 0).setDepth(0));
+
+    // Perimeter arcade walls & columns
     for (const obs of this.layout.obstacles) {
       if (obs.kind === 'kaaba') {
         const kaabaKey = CourtyardArtGenerator.generateKaabaTexture(this, obs.w, obs.h);
-        this.add
-          .image(obs.x + obs.w / 2, obs.y + obs.h / 2, kaabaKey)
-          .setOrigin(0.5, 0.5)
-          .setDepth(3);
-      } else {
-        const texKey = `mp_${obs.kind}_${obs.w}x${obs.h}`;
-        CourtyardArtGenerator.generateStructureTexture(this, obs.w, obs.h, obs.kind, texKey);
-        this.add
-          .image(obs.x + obs.w / 2, obs.y + obs.h / 2, texKey)
-          .setOrigin(0.5, 0.5)
-          .setDepth(obs.kind === 'station_marker' ? 2 : 1);
+        this.worldContainer.add(
+          this.add
+            .image(obs.x + obs.w / 2, obs.y + obs.h / 2, kaabaKey)
+            .setOrigin(0.5, 0.5)
+            .setDepth(3)
+        );
+      } else if (obs.kind === 'arcade_wall' || obs.kind === 'column') {
+        const g = this.add.graphics().setDepth(2);
+        if (obs.kind === 'arcade_wall') {
+          g.fillStyle(0x1f2d3d, 1);
+          g.fillRect(obs.x, obs.y, obs.w, obs.h);
+          g.lineStyle(1.5, 0xd4af37, 0.55);
+          g.strokeRect(obs.x + 1, obs.y + 1, obs.w - 2, obs.h - 2);
+        } else {
+          g.fillStyle(0xd8c7ad, 1);
+          g.fillRect(obs.x, obs.y, obs.w, obs.h);
+          g.lineStyle(1, 0x786752, 0.75);
+          g.strokeRect(obs.x, obs.y, obs.w, obs.h);
+        }
+        this.worldContainer.add(g);
       }
     }
 
-    for (const st of this.layout.stations) {
-      const label = locale === 'ar' ? st.display_name_ar : st.display_name_en;
+    // Four corner buildings + door labels
+    for (const bldg of this.layout.buildings) {
+      const texKey = CourtyardArtGenerator.generateCornerBuildingTexture(this, bldg);
+      this.worldContainer.add(
+        this.add
+          .image(bldg.x + bldg.w / 2, bldg.y + bldg.h / 2, texKey)
+          .setOrigin(0.5, 0.5)
+          .setDepth(3)
+      );
+
+      const label = locale === 'ar' ? bldg.name_ar : bldg.name_en;
       const txt = this.add
-        .text(st.world_x, st.world_y - 28, label, {
+        .text(bldg.x + bldg.w / 2, bldg.y + bldg.h / 2, label, {
+          fontFamily: HUD_FONT,
+          fontSize: '13px',
+          fontStyle: '700',
+          color: '#fef08a',
+          backgroundColor: 'rgba(11,19,32,0.86)',
+          padding: { x: 8, y: 4 }
+        })
+        .setOrigin(0.5)
+        .setDepth(6);
+      txt.setResolution(Math.max(2, window.devicePixelRatio || 2));
+      this.worldContainer.add(txt);
+    }
+  }
+
+  private buildInteriorVisuals(
+    roomId: Exclude<RoomId, 'courtyard'>,
+    locale: LocaleCode
+  ): void {
+    if (!this.worldContainer) return;
+
+    const stations = INTERIOR_STATIONS[roomId];
+    const roomKey = CourtyardArtGenerator.generateInteriorRoomTexture(
+      this,
+      roomId,
+      this.layout.worldWidth,
+      this.layout.worldHeight,
+      stations,
+      this.layout.spawnX,
+      this.layout.spawnY + 12
+    );
+    this.worldContainer.add(this.add.image(0, 0, roomKey).setOrigin(0, 0).setDepth(0));
+
+    for (const st of stations) {
+      const label = locale === 'ar' ? st.title_ar : st.title_en;
+      const txt = this.add
+        .text(st.x, st.y - 30, label, {
           fontFamily: HUD_FONT,
           fontSize: '12px',
           fontStyle: '600',
           color: '#fef08a',
-          backgroundColor: 'rgba(11,19,32,0.85)',
+          backgroundColor: 'rgba(11,19,32,0.88)',
           padding: { x: 6, y: 3 }
         })
         .setOrigin(0.5)
         .setDepth(6);
       txt.setResolution(Math.max(2, window.devicePixelRatio || 2));
+      this.worldContainer.add(txt);
     }
+
+    const strings = getStrings(locale);
+    const exitLbl = this.add
+      .text(this.layout.spawnX, this.layout.spawnY + 34, strings.exitRoomAction, {
+        fontFamily: HUD_FONT,
+        fontSize: '12px',
+        fontStyle: '600',
+        color: '#fde047',
+        backgroundColor: 'rgba(11,19,32,0.88)',
+        padding: { x: 7, y: 3 }
+      })
+      .setOrigin(0.5)
+      .setDepth(6);
+    exitLbl.setResolution(Math.max(2, window.devicePixelRatio || 2));
+    this.worldContainer.add(exitLbl);
   }
 
   public update(_time: number, delta: number): void {
@@ -175,7 +301,7 @@ export class WorldScene extends Phaser.Scene {
     this.npcSystem?.update(delta);
     this.ambientLife?.update(delta);
     this.applyLighting(locale);
-    this.updateNearbyStation();
+    this.updateNearbyPrompt();
 
     if (!this.player || !this.playerSprites) return;
 
@@ -224,21 +350,74 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  private updateNearbyStation(): void {
+  private updateNearbyPrompt(): void {
     if (!this.player) return;
-    let found: WorldInteractionRecord | null = null;
-    for (const st of this.layout.stations) {
-      const d = Math.hypot(this.player.x - st.world_x, this.player.y - st.world_y);
-      if (d <= st.interaction_radius) {
-        found = st;
-        break;
+    let nextPrompt: NearbyPromptState | null = null;
+
+    if (this.currentRoom === 'courtyard') {
+      for (const bldg of this.layout.buildings) {
+        if (Math.hypot(this.player.x - bldg.doorX, this.player.y - bldg.doorY) <= bldg.enterRadius) {
+          nextPrompt = {
+            kind: 'enter_building',
+            title_en: bldg.name_en,
+            title_ar: bldg.name_ar,
+            targetRoom: bldg.roomId
+          };
+          break;
+        }
+      }
+    } else {
+      const stations = INTERIOR_STATIONS[this.currentRoom];
+      for (const st of stations) {
+        if (Math.hypot(this.player.x - st.x, this.player.y - st.y) <= st.radius) {
+          nextPrompt = {
+            kind: 'station',
+            title_en: st.title_en,
+            title_ar: st.title_ar,
+            targetModule: st.module
+          };
+          break;
+        }
+      }
+
+      if (
+        !nextPrompt &&
+        Math.hypot(this.player.x - this.layout.spawnX, this.player.y - this.layout.spawnY) <= 38
+      ) {
+        nextPrompt = {
+          kind: 'exit_room',
+          title_en: 'Courtyard',
+          title_ar: 'الصحن',
+          targetRoom: 'courtyard'
+        };
       }
     }
-    const prevId = this.activeNearbyStation?.id ?? null;
-    const nextId = found?.id ?? null;
-    if (prevId !== nextId) {
-      this.activeNearbyStation = found;
-      EventBus.emit(GameEvents.NEARBY_INTERACTION_CHANGED, found);
+
+    const prevKey = this.activePrompt
+      ? `${this.activePrompt.kind}:${this.activePrompt.title_en}`
+      : '';
+    const nextKey = nextPrompt ? `${nextPrompt.kind}:${nextPrompt.title_en}` : '';
+
+    if (prevKey !== nextKey) {
+      this.activePrompt = nextPrompt;
+      EventBus.emit(GameEvents.NEARBY_PROMPT_CHANGED, nextPrompt);
+    }
+  }
+
+  public activateCurrentPrompt(locale: LocaleCode): void {
+    if (!this.activePrompt) return;
+
+    if (this.activePrompt.kind === 'enter_building' && this.activePrompt.targetRoom) {
+      this.loadRoom(this.activePrompt.targetRoom, locale);
+    } else if (this.activePrompt.kind === 'exit_room') {
+      const prevBldg = this.layout.buildings.find((b) => b.roomId === this.currentRoom);
+      this.loadRoom(
+        'courtyard',
+        locale,
+        prevBldg ? { x: prevBldg.doorX, y: prevBldg.doorY } : undefined
+      );
+    } else if (this.activePrompt.kind === 'station' && this.activePrompt.targetModule) {
+      EventBus.emit(GameEvents.OPEN_MODULE, this.activePrompt.targetModule);
     }
   }
 
@@ -256,7 +435,8 @@ export class WorldScene extends Phaser.Scene {
     const strings = getStrings(locale);
 
     if (this.lightingOverlay) {
-      this.lightingOverlay.setFillStyle(state.overlayColor, state.overlayAlpha);
+      const alpha = this.currentRoom === 'courtyard' ? state.overlayAlpha : state.overlayAlpha * 0.4;
+      this.lightingOverlay.setFillStyle(state.overlayColor, alpha);
     }
 
     if (this.timeBadgeText) {
@@ -293,16 +473,18 @@ export class WorldScene extends Phaser.Scene {
   private createHud(width: number, height: number, locale: LocaleCode): void {
     const strings = getStrings(locale);
 
-    const menuW = 92;
-    const topH = 44;
+    // Clean top bar: Menu button on left, Day/Night toggle + Makkah clock on right
+    const menuW = 86;
+    const topH = 42;
     const pad = 12;
+
     const menuBg = this.add.graphics().setScrollFactor(0).setDepth(20);
-    menuBg.fillStyle(0x0b1320, 0.94);
+    menuBg.fillStyle(0x0b1320, 0.95);
     menuBg.fillRoundedRect(pad, pad, menuW, topH, 10);
     menuBg.lineStyle(1.5, 0xeab308, 0.85);
     menuBg.strokeRoundedRect(pad, pad, menuW, topH, 10);
 
-    this.makeHudLabel(pad + menuW / 2, pad + topH / 2, strings.menuButton, 14, '#facc15').setDepth(21);
+    this.makeHudLabel(pad + menuW / 2, pad + topH / 2, strings.menuButton, 13, '#facc15').setDepth(21);
 
     const menuHit = this.add
       .zone(pad + menuW / 2, pad + topH / 2, menuW, topH)
@@ -318,8 +500,8 @@ export class WorldScene extends Phaser.Scene {
       EventBus.emit(GameEvents.RETURN_MENU);
     });
 
-    const toggleW = 64;
-    const badgeW = Math.min(176, Math.max(122, width - pad * 3 - menuW - toggleW));
+    const toggleW = 60;
+    const badgeW = Math.min(168, Math.max(118, width - pad * 3 - menuW - toggleW));
     const badgeX = width - pad - badgeW;
     const toggleX = badgeX - 6 - toggleW;
 
@@ -333,7 +515,7 @@ export class WorldScene extends Phaser.Scene {
       toggleX + toggleW / 2,
       pad + topH / 2,
       strings.nightLabel,
-      13,
+      12,
       '#fde047'
     ).setDepth(21);
 
@@ -353,7 +535,7 @@ export class WorldScene extends Phaser.Scene {
     });
 
     const badgeBg = this.add.graphics().setScrollFactor(0).setDepth(20);
-    badgeBg.fillStyle(0x0b1320, 0.94);
+    badgeBg.fillStyle(0x0b1320, 0.95);
     badgeBg.fillRoundedRect(badgeX, pad, badgeW, topH, 10);
     badgeBg.lineStyle(1.5, 0xeab308, 0.75);
     badgeBg.strokeRoundedRect(badgeX, pad, badgeW, topH, 10);
@@ -368,9 +550,9 @@ export class WorldScene extends Phaser.Scene {
     this.applyLighting(locale);
 
     const hintW = Math.min(390, width - 24);
-    const hintH = 38;
+    const hintH = 36;
     const hintX = (width - hintW) / 2;
-    const hintY = height - hintH - 14;
+    const hintY = height - hintH - 12;
 
     const hintBg = this.add.graphics().setScrollFactor(0).setDepth(20);
     hintBg.fillStyle(0x0b1320, 0.92);
@@ -378,7 +560,9 @@ export class WorldScene extends Phaser.Scene {
     hintBg.lineStyle(1.5, 0xeab308, 0.55);
     hintBg.strokeRoundedRect(hintX, hintY, hintW, hintH, 10);
 
-    this.makeHudLabel(width / 2, hintY + hintH / 2, strings.worldHint, 12, '#f8fafc').setDepth(21);
+    const hintStr =
+      this.currentRoom === 'courtyard' ? strings.courtyardHint : strings.interiorHint;
+    this.makeHudLabel(width / 2, hintY + hintH / 2, hintStr, 11, '#f8fafc').setDepth(21);
   }
 
   private setupInputHandlers(): void {
