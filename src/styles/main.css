@@ -1,11 +1,14 @@
 :root {
-  --bg-deep: #0b1320;
-  --bg-panel: #132033;
-  --text-primary: #f8fafc;
-  --text-muted: #e2e8f0;
+  --bg-obsidian: #0b1320;
+  --bg-panel: #111b2e;
+  --bg-card: #18253d;
   --accent-gold: #eab308;
-  --border-subtle: rgba(234, 179, 8, 0.38);
-  --font-ui: "Segoe UI", Roboto, "Noto Sans Arabic", "Noto Naskh Arabic", Arial, sans-serif;
+  --accent-gold-bright: #facc15;
+  --text-primary: #f8fafc;
+  --text-muted: #cbd5e1;
+  --border-subtle: rgba(234, 179, 8, 0.35);
+  --font-ui: "Inter", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+  --font-quran: "Amiri", "Noto Naskh Arabic", serif;
 }
 
 * {
@@ -14,77 +17,77 @@
 }
 
 html,
-body {
+body,
+#root {
   margin: 0;
   padding: 0;
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: var(--bg-deep);
+  background-color: var(--bg-obsidian);
   color: var(--text-primary);
   font-family: var(--font-ui);
-  font-size: 16px;
-  touch-action: none;
+  touch-action: manipulation;
 }
 
-#app-shell {
+.app-shell {
   position: relative;
   width: 100vw;
   height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  background: var(--bg-obsidian);
 }
 
-#game-container {
+/* Portrait-first mobile stage */
+.portrait-stage {
+  position: relative;
   width: 100%;
   height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  max-width: 540px;
+  overflow: hidden;
+  background: #0f172a;
 }
 
-#game-container canvas {
+.phaser-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.phaser-host canvas {
   display: block;
-  max-width: 100%;
-  max-height: 100%;
+  width: 100% !important;
+  height: 100% !important;
+  touch-action: none;
 }
 
+/* Landscape orientation guard */
 .landscape-guard {
   position: fixed;
   inset: 0;
-  z-index: 999;
-  background: rgba(11, 19, 32, 0.97);
-  display: flex;
+  z-index: 9999;
+  display: none;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 24px;
-}
-
-.landscape-guard.hidden {
-  display: none;
-}
-
-.landscape-card {
-  max-width: 360px;
-  width: 100%;
-  background: var(--bg-panel);
-  border: 1.5px solid var(--border-subtle);
-  border-radius: 16px;
-  padding: 24px;
   text-align: center;
+  background: rgba(11, 19, 32, 0.97);
+  color: var(--text-primary);
 }
 
-.landscape-card h1 {
-  margin: 0 0 10px;
-  font-size: 1.35rem;
-  color: var(--accent-gold);
+@media (orientation: landscape) and (max-height: 540px) {
+  .landscape-guard {
+    display: flex;
+  }
 }
 
-.landscape-card p {
-  margin: 0;
-  font-size: 1rem;
-  line-height: 1.55;
-  color: var(--text-muted);
+.quran-arabic-text {
+  font-family: var(--font-quran);
+  direction: rtl;
+  unicode-bidi: isolate;
+  line-height: 2.1;
 }
