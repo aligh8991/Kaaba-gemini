@@ -1,104 +1,121 @@
-export type LocaleCode = 'en' | 'ar';
+import { LocaleCode } from '../types/project';
 
 export interface UiStrings {
   appTitle: string;
-  subtitle: string;
-  loading: string;
-  enterWorld: string;
-  languageButton: string;
-  landscapeTitle: string;
-  landscapeMessage: string;
-  placeholderNotice: string;
-  backToMenu: string;
-  worldHint: string;
+  appSubtitle: string;
+  languageToggleLabel: string;
   genderLabel: string;
-  maleLabel: string;
-  femaleLabel: string;
-  skinLabel: string;
+  malePilgrim: string;
+  femalePilgrim: string;
+  skinToneLabel: string;
   headwearLabel: string;
-  attireLabel: string;
-  makkahTimeMode: string;
-  manualTimeMode: string;
-  audioPanelTitle: string;
+  attireStyleLabel: string;
+  enterCourtyard: string;
+  menuButton: string;
+  dayLabel: string;
+  nightLabel: string;
+  makkahTimeLabel: string;
+  manualTimeLabel: string;
+  interactButton: string;
+  worldHint: string;
+  quranCenterTitle: string;
+  prayerEducationTitle: string;
+  encyclopediaTitle: string;
+  settingsTitle: string;
+  searchPlaceholder: string;
+  allCategories: string;
+  sourceLabel: string;
+  scholarlyNotesLabel: string;
+  quranScriptNotice: string;
   catFootsteps: string;
   catCrowd: string;
   catWind: string;
   catMosque: string;
   muteLabel: string;
   unmuteLabel: string;
+  closeLabel: string;
+  landscapeNoticeTitle: string;
+  landscapeNoticeBody: string;
 }
 
-const STRINGS: Record<LocaleCode, UiStrings> = {
-  en: {
-    appTitle: 'PROJECT KAABA',
-    subtitle: 'Interactive Courtyard Encyclopedia',
-    loading: 'Generating micro-pixel foundations...',
-    enterWorld: 'ENTER COURTYARD',
-    languageButton: 'العربية',
-    landscapeTitle: 'Portrait Mode Required',
-    landscapeMessage:
-      'Project Kaaba is designed for portrait mobile screens. Please rotate your device to portrait.',
-    placeholderNotice: 'Milestone 1 Stage Ready — World & Gameplay arrive in Milestone 2.',
-    backToMenu: 'MENU',
-    worldHint: 'Tap to walk • Pinch to zoom',
-    genderLabel: 'Pilgrim',
-    maleLabel: 'Male (Ihram)',
-    femaleLabel: 'Female (Modest)',
-    skinLabel: 'Skin Tone',
-    headwearLabel: 'Head / Cover',
-    attireLabel: 'Attire Style',
-    makkahTimeMode: 'Makkah Time',
-    manualTimeMode: 'Manual Time',
-    audioPanelTitle: 'Ambient Audio & Time',
-    catFootsteps: 'Footsteps',
-    catCrowd: 'Crowd',
-    catWind: 'Wind',
-    catMosque: 'Mosque Ambience',
-    muteLabel: 'Mute',
-    unmuteLabel: 'On'
-  },
-  ar: {
-    appTitle: 'مشروع الكعبة',
-    subtitle: 'موسوعة تفاعلية لساحة المسجد الحرام',
-    loading: 'جارٍ إنشاء العناصر البصرية الدقيقة...',
-    enterWorld: 'دخول الساحة',
-    languageButton: 'English',
-    landscapeTitle: 'الوضع الرأسي مطلوب',
-    landscapeMessage:
-      'تم تصميم مشروع الكعبة للشاشات الرأسية. يرجى تدوير الجهاز إلى الوضع الرأسي للمتابعة.',
-    placeholderNotice: 'أساس المرحلة الأولى جاهز — ستُضاف الخريطة واللعب في المرحلة الثانية.',
-    backToMenu: 'القائمة',
-    worldHint: 'انقر للمشي • قرّب أو بعّد بإصبعين',
-    genderLabel: 'الشخصية',
-    maleLabel: 'ذكر (إحرام)',
-    femaleLabel: 'أنثى (لباس محتشم)',
-    skinLabel: 'لون البشرة',
-    headwearLabel: 'الغطاء',
-    attireLabel: 'تفاصيل اللباس',
-    makkahTimeMode: 'توقيت مكة',
-    manualTimeMode: 'وقت يدوي',
-    audioPanelTitle: 'الصوت المحيط والوقت',
-    catFootsteps: 'الخطوات',
-    catCrowd: 'الحشود',
-    catWind: 'النسيم',
-    catMosque: 'أجواء الحرم',
-    muteLabel: 'كتم',
-    unmuteLabel: 'مفعل'
-  }
+const EN_STRINGS: UiStrings = {
+  appTitle: 'PROJECT KAABA',
+  appSubtitle: 'Interactive Courtyard Encyclopedia',
+  languageToggleLabel: 'العربية',
+  genderLabel: 'Pilgrim',
+  malePilgrim: 'Male (Ihram)',
+  femalePilgrim: 'Female (Modest)',
+  skinToneLabel: 'Skin Tone',
+  headwearLabel: 'Head / Cover',
+  attireStyleLabel: 'Attire Style',
+  enterCourtyard: 'ENTER COURTYARD',
+  menuButton: 'MENU',
+  dayLabel: 'Day',
+  nightLabel: 'Night',
+  makkahTimeLabel: 'Makkah',
+  manualTimeLabel: 'Manual',
+  interactButton: 'Open',
+  worldHint: 'Tap to walk • Pinch to zoom • Approach stations to open',
+  quranCenterTitle: 'Quran Center (Uthmani Hafs)',
+  prayerEducationTitle: 'Prayer Education',
+  encyclopediaTitle: 'Courtyard Encyclopedia & Search',
+  settingsTitle: 'Audio, Time & Display Settings',
+  searchPlaceholder: 'Search lessons, verses, topics...',
+  allCategories: 'All Sections',
+  sourceLabel: 'Sources & References',
+  scholarlyNotesLabel: 'Notes on Scholarly Differences',
+  quranScriptNotice:
+    'Canonical KFGQPC Uthmani Hafs text is stored immutably and kept separate from translations.',
+  catFootsteps: 'Footsteps',
+  catCrowd: 'Courtyard Crowd',
+  catWind: 'Breeze & Air',
+  catMosque: 'Haram Ambience',
+  muteLabel: 'Mute',
+  unmuteLabel: 'Unmute',
+  closeLabel: 'Close',
+  landscapeNoticeTitle: 'Portrait Mode Required',
+  landscapeNoticeBody: 'Please rotate your device back to portrait orientation to explore Project Kaaba.'
+};
+
+const AR_STRINGS: UiStrings = {
+  appTitle: 'مشروع الكعبة',
+  appSubtitle: 'موسوعة صحن المسجد الحرام التفاعلية',
+  languageToggleLabel: 'English',
+  genderLabel: 'الزائر / المعتمر',
+  malePilgrim: 'ذكر (إحرام)',
+  femalePilgrim: 'أنثى (لباس محتشم)',
+  skinToneLabel: 'لون البشرة',
+  headwearLabel: 'غطاء الرأس',
+  attireStyleLabel: 'نمط اللباس',
+  enterCourtyard: 'دخول الصحن',
+  menuButton: 'القائمة',
+  dayLabel: 'نهار',
+  nightLabel: 'ليل',
+  makkahTimeLabel: 'مكة',
+  manualTimeLabel: 'يدوي',
+  interactButton: 'فتح',
+  worldHint: 'انقر للمشي • قرّب للتكبير • اقترب من المحطات التعليمية',
+  quranCenterTitle: 'مركز القرآن الكريم (حفص العثماني)',
+  prayerEducationTitle: 'تعليم الصلاة',
+  encyclopediaTitle: 'الموسوعة والبحث',
+  settingsTitle: 'إعدادات الصوت والوقت والعرض',
+  searchPlaceholder: 'ابحث في الدروس والآيات والموضوعات...',
+  allCategories: 'جميع الأقسام',
+  sourceLabel: 'المصادر والمراجع',
+  scholarlyNotesLabel: 'تنبيهات حول الفروق الفقهية',
+  quranScriptNotice:
+    'النص القرآني برسم المصحف العثماني (حفص - مجمع الملك فهد) محفوظ دون تعديل ومفصول عن الترجمة.',
+  catFootsteps: 'وقع الخطوات',
+  catCrowd: 'أجواء الصحن',
+  catWind: 'نسيم الهواء',
+  catMosque: 'أجواء الحرم',
+  muteLabel: 'كتم',
+  unmuteLabel: 'تشغيل',
+  closeLabel: 'إغلاق',
+  landscapeNoticeTitle: 'الوضع الرأسي مطلوب',
+  landscapeNoticeBody: 'يرجى تدوير الهاتف إلى الوضع الرأسي لمتابعة تجربة مشروع الكعبة.'
 };
 
 export function getStrings(locale: LocaleCode): UiStrings {
-  return STRINGS[locale] ?? STRINGS.en;
-}
-
-export function applyDocumentLocale(locale: LocaleCode): void {
-  const isRtl = locale === 'ar';
-  document.documentElement.lang = locale;
-  document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
-
-  const strings = getStrings(locale);
-  const titleEl = document.getElementById('landscape-title');
-  const msgEl = document.getElementById('landscape-message');
-  if (titleEl) titleEl.textContent = strings.landscapeTitle;
-  if (msgEl) msgEl.textContent = strings.landscapeMessage;
+  return locale === 'ar' ? AR_STRINGS : EN_STRINGS;
 }
