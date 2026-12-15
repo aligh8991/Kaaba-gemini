@@ -1,4 +1,3 @@
-// src/App.tsx
 import React, { useEffect, useRef, useState } from 'react';
 import { DEFAULT_APPEARANCE } from './game/character/characterAppearance';
 import { EventBus, GameEvents } from './game/events/EventBus';
@@ -36,6 +35,9 @@ export const App: React.FC = () => {
   const [nearbyPrompt, setNearbyPrompt] = useState<NearbyPromptState | null>(null);
   const [activeOverlay, setActiveOverlay] = useState<ActiveOverlayId>(null);
   const [audioState, setAudioState] = useState<AudioSettingsMap>(DEFAULT_AUDIO);
+  const [isNightHud, setIsNightHud] = useState<boolean>(false);
+  const [timeHudText, setTimeHudText] = useState<string>('');
+  const [roomKindHud, setRoomKindHud] = useState<'courtyard' | 'interior'>('courtyard');
 
   const s = getStrings(locale);
   const isAr = locale === 'ar';
@@ -70,7 +72,17 @@ export const App: React.FC = () => {
       setActiveOverlay(mod);
     });
 
+    const syncTimer = window.setInterval(() => {
+      const ws = controllerRef.current?.getWorldScene();
+      if (!ws) return;
+      const info = ws.getHudSnapshot(locale);
+      setIsNightHud(info.isNight);
+      setTimeHudText(info.timeLabel);
+      setRoomKindHud(info.isCourtyard ? 'courtyard' : 'interior');
+    }, 500);
+
     return () => {
+      window.clearInterval(syncTimer);
       offMenu();
       offPrompt();
       offOpenModule();
@@ -79,6 +91,15 @@ export const App: React.FC = () => {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inWorld]);
+
+  useEffect(() => {
+    const ws = controllerRef.current?.getWorldScene();
+    if (!ws) return;
+    const info = ws.getHudSnapshot(locale);
+    setIsNightHud(info.isNight);
+    setTimeHudText(info.timeLabel);
+    setRoomKindHud(info.isCourtyard ? 'courtyard' : 'interior');
+  }, [locale, inWorld]);
 
   const handleToggleLocale = () => {
     const next: LocaleCode = locale === 'en' ? 'ar' : 'en';
@@ -92,7 +113,14 @@ export const App: React.FC = () => {
   };
 
   const handleToggleDayNight = () => {
+    controllerRef.current?.getWorldScene()?.audioSystem.unlock();
     EventBus.emit(GameEvents.TOGGLE_DAY_NIGHT);
+    const ws = controllerRef.current?.getWorldScene();
+    if (ws) {
+      const info = ws.getHudSnapshot(locale);
+      setIsNightHud(info.isNight);
+      setTimeHudText(info.timeLabel);
+    }
   };
 
   const handleSetVolume = (cat: AudioCategoryId, vol: number) => {
@@ -144,22 +172,100 @@ export const App: React.FC = () => {
           <>
             <div ref={hostRef} className="phaser-host" />
 
-            {/* Contextual prompt only when near a corner building door, interior station, or exit */}
+            {/* Fixed Zoom-Proof Top HUD Bar */}
+            <div
+              dir="ltr"
+              style={{
+                position: 'absolute',
+                top: '12px',
+                left: '12px',
+                right: '12px',
+                zIndex: 25,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+                pointerEvents: 'none'
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setInWorld(false);
+                  setActiveOverlay(null);
+                  setNearbyPrompt(null);
+                }}
+                style={{
+                  pointerEvents: 'auto',
+                  height: '38px',
+                  padding: '0 14px',
+                  borderRadius: '10px',
+                  border: '1.5px solid #facc15',
+                  background: 'rgba(6, 15, 38, 0.94)',
+                  color: '#facc15',
+                  fontWeight: 700,
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                  flexShrink: 0
+                }}
+              >
+                {s.menuButton}
+              </button>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', pointerEvents: 'auto' }}>
+                <button
+                  type="button"
+                  onClick={handleToggleDayNight}
+                  style={{
+                    height: '38px',
+                    padding: '0 12px',
+                    borderRadius: '10px',
+                    border: '1.5px solid #facc15',
+                    background: isNightHud ? '#fef08a' : '#13264f',
+                    color: isNightHud ? '#060f26' : '#fde047',
+                    fontWeight: 700,
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                    flexShrink: 0
+                  }}
+                >
+                  {isNightHud ? s.dayLabel : s.nightLabel}
+                </button>
+
+                <div
+                  style={{
+                    height: '38px',
+                    padding: '0 11px',
+                    borderRadius: '10px',
+                    border: '1.5px solid rgba(250, 204, 21, 0.75)',
+                    background: 'rgba(6, 15, 38, 0.94)',
+                    color: '#f8fafc',
+                    fontWeight: 600,
+                    fontSize: '12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  {timeHudText}
+                </div>
+              </div>
+            </div>
+
+            {/* Contextual Door / Station / Exit Prompt */}
             {nearbyPrompt && (
               <div
                 dir={isAr ? 'rtl' : 'ltr'}
                 style={{
                   position: 'absolute',
-                  bottom: '60px',
-                  left: '50%',
-                  transform: 'translateX(-50%)',
+                  bottom: '58px',
+                  left: '12px',
+                  right: '12px',
                   zIndex: 25,
-                  width: 'calc(100% - 24px)',
-                  maxWidth: '380px',
                   padding: '10px 14px',
                   borderRadius: '12px',
-                  background: 'rgba(11, 19, 32, 0.96)',
-                  border: '1.5px solid var(--accent-gold-bright)',
+                  background: 'rgba(6, 15, 38, 0.96)',
+                  border: '1.5px solid #facc15',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -176,10 +282,10 @@ export const App: React.FC = () => {
                     padding: '7px 14px',
                     borderRadius: '8px',
                     border: 'none',
-                    background: 'var(--accent-gold)',
-                    color: '#0b1320',
-                    fontWeight: 700,
-                    fontSize: '13px',
+                    background: '#facc15',
+                    color: '#060f26',
+                    fontWeight: 800,
+                    fontSize: '12px',
                     cursor: 'pointer',
                     flexShrink: 0
                   }}
@@ -188,6 +294,33 @@ export const App: React.FC = () => {
                 </button>
               </div>
             )}
+
+            {/* Fixed Zoom-Proof Bottom Hint Bar */}
+            <div
+              dir={isAr ? 'rtl' : 'ltr'}
+              style={{
+                position: 'absolute',
+                bottom: '12px',
+                left: '12px',
+                right: '12px',
+                zIndex: 24,
+                minHeight: '34px',
+                padding: '6px 12px',
+                borderRadius: '10px',
+                background: 'rgba(6, 15, 38, 0.92)',
+                border: '1px solid rgba(250, 204, 21, 0.55)',
+                color: '#f8fafc',
+                fontSize: '11px',
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                textAlign: 'center',
+                pointerEvents: 'none'
+              }}
+            >
+              {roomKindHud === 'courtyard' ? s.courtyardHint : s.interiorHint}
+            </div>
           </>
         )}
 
