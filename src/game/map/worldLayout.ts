@@ -1,9 +1,9 @@
-import { WORLD_INTERACTION_STATIONS } from '../../data/worldStationsData';
-import { WorldInteractionRecord } from '../../types/project';
+import { CORNER_BUILDINGS, INTERIOR_STATIONS } from '../../data/worldBuildingsData';
+import { CornerBuildingDef, RoomId } from '../../types/project';
 
 export interface WorldObstacle {
   id: string;
-  kind: 'kaaba' | 'column' | 'arcade_wall' | 'station_marker';
+  kind: 'kaaba' | 'column' | 'arcade_wall' | 'corner_building' | 'interior_wall' | 'station_desk';
   x: number;
   y: number;
   w: number;
@@ -18,23 +18,49 @@ export interface WorldLayoutData {
   gridRows: number;
   walkableGrid: boolean[][];
   obstacles: WorldObstacle[];
-  stations: WorldInteractionRecord[];
+  buildings: CornerBuildingDef[];
   spawnX: number;
   spawnY: number;
 }
 
-/**
- * Scaled Mataf courtyard & surrounding station layout (1 nav cell = 24px).
- * Keeps the central Mataf open around the Kaaba without inserting fictional courtyard buildings.
- */
+function buildWalkableGrid(
+  worldWidth: number,
+  worldHeight: number,
+  cellSize: number,
+  obstacles: WorldObstacle[]
+): { gridCols: number; gridRows: number; walkableGrid: boolean[][] } {
+  const gridCols = Math.floor(worldWidth / cellSize);
+  const gridRows = Math.floor(worldHeight / cellSize);
+  const walkableGrid: boolean[][] = [];
+
+  for (let r = 0; r < gridRows; r++) {
+    const row: boolean[] = [];
+    for (let c = 0; c < gridCols; c++) {
+      const left = c * cellSize;
+      const top = r * cellSize;
+      const right = left + cellSize;
+      const bottom = top + cellSize;
+
+      const blocked = obstacles.some(
+        (obs) =>
+          left < obs.x + obs.w &&
+          right > obs.x &&
+          top < obs.y + obs.h &&
+          bottom > obs.y
+      );
+      row.push(!blocked);
+    }
+    walkableGrid.push(row);
+  }
+
+  return { gridCols, gridRows, walkableGrid };
+}
+
 export function createCourtyardLayout(): WorldLayoutData {
   const worldWidth = 1120;
   const worldHeight = 1120;
   const navCellSize = 24;
-  const gridCols = Math.floor(worldWidth / navCellSize);
-  const gridRows = Math.floor(worldHeight / navCellSize);
 
-  // Micro-pixel Kaaba centered in upper-middle Mataf area (128x112 = 14,336 pixels)
   const kaabaW = 128;
   const kaabaH = 112;
   const kaabaX = Math.floor(worldWidth / 2 - kaabaW / 2);
@@ -49,70 +75,37 @@ export function createCourtyardLayout(): WorldLayoutData {
       w: kaabaW,
       h: kaabaH
     },
-    // Outer perimeter boundaries
-    { id: 'wall_top', kind: 'arcade_wall', x: 0, y: 0, w: worldWidth, h: 72 },
-    { id: 'wall_bottom', kind: 'arcade_wall', x: 0, y: worldHeight - 72, w: worldWidth, h: 72 },
-    { id: 'wall_left', kind: 'arcade_wall', x: 0, y: 72, w: 72, h: worldHeight - 144 },
-    { id: 'wall_right', kind: 'arcade_wall', x: worldWidth - 72, y: 72, w: 72, h: worldHeight - 144 }
+    { id: 'wall_top', kind: 'arcade_wall', x: 0, y: 0, w: worldWidth, h: 64 },
+    { id: 'wall_bottom', kind: 'arcade_wall', x: 0, y: worldHeight - 64, w: worldWidth, h: 64 },
+    { id: 'wall_left', kind: 'arcade_wall', x: 0, y: 64, w: 64, h: worldHeight - 128 },
+    { id: 'wall_right', kind: 'arcade_wall', x: worldWidth - 64, y: 64, w: 64, h: worldHeight - 128 }
   ];
 
-  // Perimeter columns along courtyard edges
-  for (let i = 0; i < 6; i++) {
-    const cx = 190 + i * 140;
+  // Four corner buildings (NW, NE, SW, SE)
+  for (const bldg of CORNER_BUILDINGS) {
     obstacles.push({
-      id: `col_top_${i}`,
-      kind: 'column',
-      x: cx,
-      y: 130,
-      w: 22,
-      h: 22
-    });
-    obstacles.push({
-      id: `col_bottom_${i}`,
-      kind: 'column',
-      x: cx,
-      y: worldHeight - 152,
-      w: 22,
-      h: 22
+      id: bldg.id,
+      kind: 'corner_building',
+      x: bldg.x,
+      y: bldg.y,
+      w: bldg.w,
+      h: bldg.h
     });
   }
 
-  // Visual markers for educational stations (non-blocking)
-  for (const st of WORLD_INTERACTION_STATIONS) {
-    obstacles.push({
-      id: st.map_object_id,
-      kind: 'station_marker',
-      x: st.world_x - 18,
-      y: st.world_y - 18,
-      w: 36,
-      h: 36
-    });
+  // Top & bottom colonnade columns between corner buildings
+  for (let i = 0; i < 4; i++) {
+    const cx = 340 + i * 135;
+    obstacles.push({ id: `col_t_${i}`, kind: 'column', x: cx, y: 120, w: 20, h: 20 });
+    obstacles.push({ id: `col_b_${i}`, kind: 'column', x: cx, y: worldHeight - 140, w: 20, h: 20 });
   }
 
-  const walkableGrid: boolean[][] = [];
-  const blockingKinds = new Set<WorldObstacle['kind']>(['kaaba', 'column', 'arcade_wall']);
-
-  for (let r = 0; r < gridRows; r++) {
-    const row: boolean[] = [];
-    for (let c = 0; c < gridCols; c++) {
-      const cellLeft = c * navCellSize;
-      const cellTop = r * navCellSize;
-      const cellRight = cellLeft + navCellSize;
-      const cellBottom = cellTop + navCellSize;
-
-      const blocked = obstacles.some((obs) => {
-        if (!blockingKinds.has(obs.kind)) return false;
-        return (
-          cellLeft < obs.x + obs.w &&
-          cellRight > obs.x &&
-          cellTop < obs.y + obs.h &&
-          cellBottom > obs.y
-        );
-      });
-      row.push(!blocked);
-    }
-    walkableGrid.push(row);
-  }
+  const { gridCols, gridRows, walkableGrid } = buildWalkableGrid(
+    worldWidth,
+    worldHeight,
+    navCellSize,
+    obstacles
+  );
 
   return {
     worldWidth,
@@ -122,9 +115,54 @@ export function createCourtyardLayout(): WorldLayoutData {
     gridRows,
     walkableGrid,
     obstacles,
-    stations: WORLD_INTERACTION_STATIONS,
+    buildings: CORNER_BUILDINGS,
     spawnX: Math.floor(worldWidth / 2),
     spawnY: 710
+  };
+}
+
+export function createInteriorLayout(roomId: Exclude<RoomId, 'courtyard'>): WorldLayoutData {
+  const worldWidth = 768;
+  const worldHeight = 528;
+  const navCellSize = 24;
+  const wallT = 48;
+
+  const obstacles: WorldObstacle[] = [
+    { id: 'room_top', kind: 'interior_wall', x: 0, y: 0, w: worldWidth, h: wallT },
+    { id: 'room_bottom', kind: 'interior_wall', x: 0, y: worldHeight - wallT, w: worldWidth, h: wallT },
+    { id: 'room_left', kind: 'interior_wall', x: 0, y: 0, w: wallT, h: worldHeight },
+    { id: 'room_right', kind: 'interior_wall', x: worldWidth - wallT, y: 0, w: wallT, h: worldHeight }
+  ];
+
+  for (const st of INTERIOR_STATIONS[roomId]) {
+    obstacles.push({
+      id: st.id,
+      kind: 'station_desk',
+      x: st.x - 20,
+      y: st.y - 14,
+      w: 40,
+      h: 28
+    });
+  }
+
+  const { gridCols, gridRows, walkableGrid } = buildWalkableGrid(
+    worldWidth,
+    worldHeight,
+    navCellSize,
+    obstacles
+  );
+
+  return {
+    worldWidth,
+    worldHeight,
+    navCellSize,
+    gridCols,
+    gridRows,
+    walkableGrid,
+    obstacles,
+    buildings: CORNER_BUILDINGS,
+    spawnX: Math.floor(worldWidth / 2),
+    spawnY: worldHeight - wallT - 36
   };
 }
 
