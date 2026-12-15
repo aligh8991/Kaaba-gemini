@@ -26,7 +26,8 @@ import {
   WorldLayoutData
 } from '../map/worldLayout';
 
-const UI_FONT = '"Segoe UI", Roboto, "Noto Sans Arabic", "Noto Naskh Arabic", Arial, sans-serif';
+const UI_FONT =
+  '"Inter", "Noto Sans Arabic", "Noto Naskh Arabic", system-ui, -apple-system, sans-serif';
 
 export class WorldScene extends Phaser.Scene {
   private layout!: WorldLayoutData;
@@ -44,10 +45,11 @@ export class WorldScene extends Phaser.Scene {
   private walkStepFlag = false;
   private footstepSoundTimer = 0;
 
-  // Makkah time vs manual toggle
+  // Makkah time vs manual day/night toggle
   private useMakkahTime = true;
   private manualHour = 12;
   private timeBadgeText?: Phaser.GameObjects.Text;
+  private dayNightToggleText?: Phaser.GameObjects.Text;
   private panelContainer?: Phaser.GameObjects.Container;
   private panelOpen = false;
 
@@ -111,11 +113,11 @@ export class WorldScene extends Phaser.Scene {
     // 3. Target destination indicator
     this.targetMarker = this.add.graphics().setDepth(4);
 
-    // 4. Non-interactive roaming NPCs (increased crowd)
+    // 4. Non-interactive roaming NPCs
     this.npcSystem = new RoamingNpcSystem(this, this.layout);
     this.npcSystem.spawnCrowd(26);
 
-    // 5. Living environment (birds, butterflies, bees, courtyard glow)
+    // 5. Living environment
     this.ambientLife = new AmbientLifeSystem(this, this.layout);
     this.ambientLife.spawnAll();
 
@@ -204,6 +206,15 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  private toggleDayNightMode(locale: LocaleCode): void {
+    const activeHour = this.useMakkahTime ? getMakkahHourFloat() : this.manualHour;
+    const currentlyNight = activeHour < 6 || activeHour >= 18.5;
+    this.useMakkahTime = false;
+    // Switch cleanly between midday (12:00) and night (22:30)
+    this.manualHour = currentlyNight ? 12.0 : 22.5;
+    this.applyLighting(locale);
+  }
+
   private applyLighting(locale: LocaleCode): void {
     const activeHour = this.useMakkahTime ? getMakkahHourFloat() : this.manualHour;
     const state = computeLightingForHour(activeHour);
@@ -223,6 +234,34 @@ export class WorldScene extends Phaser.Scene {
       const phase = locale === 'ar' ? state.phaseLabelAr : state.phaseLabelEn;
       this.timeBadgeText.setText(`${modeTag} ${formatHourClock(activeHour)} • ${phase}`);
     }
+
+    if (this.dayNightToggleText) {
+      const isNight = activeHour < 6 || activeHour >= 18.5;
+      this.dayNightToggleText.setText(
+        locale === 'ar' ? (isNight ? 'نهار' : 'ليل') : isNight ? 'Day' : 'Night'
+      );
+    }
+  }
+
+  private createHudText(
+    x: number,
+    y: number,
+    text: string,
+    fontSize: number,
+    color = '#f8fafc'
+  ): Phaser.GameObjects.Text {
+    const t = this.add
+      .text(x, y, text, {
+        fontFamily: UI_FONT,
+        fontSize: `${fontSize}px`,
+        fontStyle: '600',
+        color,
+        padding: { x: 4, y: 2 }
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0);
+    t.setResolution(Math.max(2, window.devicePixelRatio || 2));
+    return t;
   }
 
   private setupInputHandlers(): void {
@@ -372,29 +411,18 @@ export class WorldScene extends Phaser.Scene {
     const strings = getStrings(locale);
 
     // Top-left MENU button
-    const btnW = 104;
-    const btnH = 42;
-    const btnX = 14;
+    const btnW = 92;
+    const btnH = 44;
+    const btnX = 12;
     const btnY = 14;
 
     const btnBg = this.add.graphics().setScrollFactor(0).setDepth(20);
-    btnBg.fillStyle(0x0f172a, 0.95);
-    btnBg.fillRoundedRect(btnX, btnY, btnW, btnH, 9);
-    btnBg.lineStyle(1.5, 0xfacc15, 0.8);
-    btnBg.strokeRoundedRect(btnX, btnY, btnW, btnH, 9);
+    btnBg.fillStyle(0x0b1320, 0.94);
+    btnBg.fillRoundedRect(btnX, btnY, btnW, btnH, 10);
+    btnBg.lineStyle(1.5, 0xeab308, 0.85);
+    btnBg.strokeRoundedRect(btnX, btnY, btnW, btnH, 10);
 
-    this.add
-      .text(btnX + btnW / 2, btnY + btnH / 2, menuLabel, {
-        fontFamily: UI_FONT,
-        fontSize: '14px',
-        fontStyle: 'bold',
-        color: '#facc15',
-        stroke: '#000000',
-        strokeThickness: 2
-      })
-      .setOrigin(0.5)
-      .setScrollFactor(0)
-      .setDepth(21);
+    this.createHudText(btnX + btnW / 2, btnY + btnH / 2, menuLabel, 15, '#facc15').setDepth(21);
 
     const menuHit = this.add
       .zone(btnX + btnW / 2, btnY + btnH / 2, btnW, btnH)
@@ -412,34 +440,63 @@ export class WorldScene extends Phaser.Scene {
       this.scene.start('MenuScene');
     });
 
-    // Top-right Time & Audio drawer toggle button
-    const ctrlW = 192;
-    const ctrlH = 42;
-    const ctrlX = width - ctrlW - 14;
+    // Top-right Day/Night toggle button + Time/Audio drawer button
+    const toggleW = 62;
+    const ctrlW = Math.min(182, Math.max(128, width - btnX - btnW - toggleW - 28));
+    const btnHTop = 44;
+    const ctrlX = width - ctrlW - 12;
+    const toggleX = ctrlX - toggleW - 6;
     const ctrlY = 14;
 
-    const ctrlBg = this.add.graphics().setScrollFactor(0).setDepth(20);
-    ctrlBg.fillStyle(0x0f172a, 0.95);
-    ctrlBg.fillRoundedRect(ctrlX, ctrlY, ctrlW, ctrlH, 9);
-    ctrlBg.lineStyle(1.5, 0xfacc15, 0.7);
-    ctrlBg.strokeRoundedRect(ctrlX, ctrlY, ctrlW, ctrlH, 9);
+    // Quick Day / Night toggle button
+    const toggleBg = this.add.graphics().setScrollFactor(0).setDepth(20);
+    toggleBg.fillStyle(0x172554, 0.96);
+    toggleBg.fillRoundedRect(toggleX, ctrlY, toggleW, btnHTop, 10);
+    toggleBg.lineStyle(1.5, 0xfacc15, 0.8);
+    toggleBg.strokeRoundedRect(toggleX, ctrlY, toggleW, btnHTop, 10);
 
-    this.timeBadgeText = this.add
-      .text(ctrlX + ctrlW / 2, ctrlY + ctrlH / 2, '', {
-        fontFamily: UI_FONT,
-        fontSize: '13px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-        stroke: '#000000',
-        strokeThickness: 2
-      })
+    this.dayNightToggleText = this.createHudText(
+      toggleX + toggleW / 2,
+      ctrlY + btnHTop / 2,
+      locale === 'ar' ? 'ليل' : 'Night',
+      14,
+      '#fde047'
+    ).setDepth(21);
+
+    const toggleHit = this.add
+      .zone(toggleX + toggleW / 2, ctrlY + btnHTop / 2, toggleW, btnHTop)
       .setOrigin(0.5)
       .setScrollFactor(0)
-      .setDepth(21);
+      .setDepth(22)
+      .setInteractive({ useHandCursor: true });
+
+    toggleHit.on('pointerdown', (_p: Phaser.Input.Pointer, _lx: number, _ly: number, ev: Phaser.Types.Input.EventData) => {
+      ev.stopPropagation();
+      this.audioSystem.unlock();
+    });
+    toggleHit.on('pointerup', (_p: Phaser.Input.Pointer, _lx: number, _ly: number, ev: Phaser.Types.Input.EventData) => {
+      ev.stopPropagation();
+      this.toggleDayNightMode(locale);
+    });
+
+    // Time & Audio panel button
+    const ctrlBg = this.add.graphics().setScrollFactor(0).setDepth(20);
+    ctrlBg.fillStyle(0x0b1320, 0.94);
+    ctrlBg.fillRoundedRect(ctrlX, ctrlY, ctrlW, btnHTop, 10);
+    ctrlBg.lineStyle(1.5, 0xeab308, 0.75);
+    ctrlBg.strokeRoundedRect(ctrlX, ctrlY, ctrlW, btnHTop, 10);
+
+    this.timeBadgeText = this.createHudText(
+      ctrlX + ctrlW / 2,
+      ctrlY + btnHTop / 2,
+      '',
+      13,
+      '#f8fafc'
+    ).setDepth(21);
     this.applyLighting(locale);
 
     const ctrlHit = this.add
-      .zone(ctrlX + ctrlW / 2, ctrlY + ctrlH / 2, ctrlW, ctrlH)
+      .zone(ctrlX + ctrlW / 2, ctrlY + btnHTop / 2, ctrlW, btnHTop)
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(22)
@@ -457,28 +514,17 @@ export class WorldScene extends Phaser.Scene {
 
     // Bottom hint banner
     const hintBg = this.add.graphics().setScrollFactor(0).setDepth(20);
-    const hintW = Math.min(390, width - 28);
-    const hintH = 38;
+    const hintW = Math.min(380, width - 24);
+    const hintH = 40;
     const hintX = (width - hintW) / 2;
     const hintY = height - hintH - 14;
 
-    hintBg.fillStyle(0x0f172a, 0.92);
-    hintBg.fillRoundedRect(hintX, hintY, hintW, hintH, 9);
-    hintBg.lineStyle(1.5, 0xfacc15, 0.5);
-    hintBg.strokeRoundedRect(hintX, hintY, hintW, hintH, 9);
+    hintBg.fillStyle(0x0b1320, 0.92);
+    hintBg.fillRoundedRect(hintX, hintY, hintW, hintH, 10);
+    hintBg.lineStyle(1.5, 0xeab308, 0.55);
+    hintBg.strokeRoundedRect(hintX, hintY, hintW, hintH, 10);
 
-    this.add
-      .text(width / 2, hintY + hintH / 2, hintLabel, {
-        fontFamily: UI_FONT,
-        fontSize: '14px',
-        fontStyle: 'bold',
-        color: '#f8fafc',
-        stroke: '#000000',
-        strokeThickness: 2
-      })
-      .setOrigin(0.5)
-      .setScrollFactor(0)
-      .setDepth(21);
+    this.createHudText(width / 2, hintY + hintH / 2, hintLabel, 14, '#f8fafc').setDepth(21);
   }
 
   private rebuildControlPanel(
@@ -491,16 +537,16 @@ export class WorldScene extends Phaser.Scene {
 
     if (!this.panelOpen) return;
 
-    const pw = Math.min(400, width - 24);
+    const pw = Math.min(390, width - 24);
     const ph = 340;
     const px = (width - pw) / 2;
-    const py = 66;
+    const py = 68;
 
     const container = this.add.container(0, 0).setScrollFactor(0).setDepth(25);
     const bg = this.add.graphics();
-    bg.fillStyle(0x0f172a, 0.98);
+    bg.fillStyle(0x0b1320, 0.98);
     bg.fillRoundedRect(px, py, pw, ph, 14);
-    bg.lineStyle(2, 0xfacc15, 0.8);
+    bg.lineStyle(2, 0xeab308, 0.85);
     bg.strokeRoundedRect(px, py, pw, ph, 14);
     container.add(bg);
 
@@ -515,40 +561,30 @@ export class WorldScene extends Phaser.Scene {
     container.add(blocker);
 
     container.add(
-      this.add
-        .text(px + pw / 2, py + 22, strings.audioPanelTitle, {
-          fontFamily: UI_FONT,
-          fontSize: '16px',
-          fontStyle: 'bold',
-          color: '#facc15',
-          stroke: '#000000',
-          strokeThickness: 2
-        })
-        .setOrigin(0.5)
+      this.createHudText(px + pw / 2, py + 24, strings.audioPanelTitle, 16, '#facc15')
     );
 
-    // Time mode toggle
-    const modeBtnW = 152;
-    const modeBtnH = 34;
+    // Time mode toggle (Makkah live vs Manual)
+    const modeBtnW = Math.floor((pw - 36) / 2);
+    const modeBtnH = 36;
     const modeBtnX = px + 14;
-    const modeBtnY = py + 46;
+    const modeBtnY = py + 48;
 
     const modeBg = this.add.graphics();
-    modeBg.fillStyle(0x1e314d, 1);
+    modeBg.fillStyle(0x1e293b, 1);
     modeBg.fillRoundedRect(modeBtnX, modeBtnY, modeBtnW, modeBtnH, 8);
-    modeBg.lineStyle(1.5, 0xfacc15, 0.6);
+    modeBg.lineStyle(1.5, 0xeab308, 0.65);
     modeBg.strokeRoundedRect(modeBtnX, modeBtnY, modeBtnW, modeBtnH, 8);
     container.add(modeBg);
 
     container.add(
-      this.add
-        .text(
-          modeBtnX + modeBtnW / 2,
-          modeBtnY + modeBtnH / 2,
-          this.useMakkahTime ? strings.makkahTimeMode : strings.manualTimeMode,
-          { fontFamily: UI_FONT, fontSize: '13px', fontStyle: 'bold', color: '#ffffff' }
-        )
-        .setOrigin(0.5)
+      this.createHudText(
+        modeBtnX + modeBtnW / 2,
+        modeBtnY + modeBtnH / 2,
+        this.useMakkahTime ? strings.makkahTimeMode : strings.manualTimeMode,
+        13,
+        '#f8fafc'
+      )
     );
 
     const modeHit = this.add
@@ -565,44 +601,44 @@ export class WorldScene extends Phaser.Scene {
     });
     container.add(modeHit);
 
-    // Step manual hour (+3h)
-    const stepBtnW = 166;
-    const stepBtnH = 34;
-    const stepBtnX = px + pw - stepBtnW - 14;
-    const stepBtnY = py + 46;
+    // Day / Night switch inside panel
+    const dnBtnW = modeBtnW;
+    const dnBtnH = 36;
+    const dnBtnX = px + pw - dnBtnW - 14;
+    const dnBtnY = py + 48;
+    const activeHour = this.useMakkahTime ? getMakkahHourFloat() : this.manualHour;
+    const isNight = activeHour < 6 || activeHour >= 18.5;
 
-    const stepBg = this.add.graphics();
-    stepBg.fillStyle(this.useMakkahTime ? 0x1e293b : 0xfacc15, 1);
-    stepBg.fillRoundedRect(stepBtnX, stepBtnY, stepBtnW, stepBtnH, 8);
-    container.add(stepBg);
+    const dnBg = this.add.graphics();
+    dnBg.fillStyle(0xfacc15, 1);
+    dnBg.fillRoundedRect(dnBtnX, dnBtnY, dnBtnW, dnBtnH, 8);
+    container.add(dnBg);
 
     container.add(
-      this.add
-        .text(
-          stepBtnX + stepBtnW / 2,
-          stepBtnY + stepBtnH / 2,
-          locale === 'ar' ? '+3 ساعات (يدوي)' : '+3h Manual Hour',
-          {
-            fontFamily: UI_FONT,
-            fontSize: '13px',
-            fontStyle: 'bold',
-            color: this.useMakkahTime ? '#94a3b8' : '#0b1320'
-          }
-        )
-        .setOrigin(0.5)
+      this.createHudText(
+        dnBtnX + dnBtnW / 2,
+        dnBtnY + dnBtnH / 2,
+        locale === 'ar'
+          ? isNight
+            ? 'تبديل إلى نهار'
+            : 'تبديل إلى ليل'
+          : isNight
+            ? 'Switch to Day'
+            : 'Switch to Night',
+        13,
+        '#0b1320'
+      )
     );
 
-    const stepHit = this.add
-      .zone(stepBtnX + stepBtnW / 2, stepBtnY + stepBtnH / 2, stepBtnW, stepBtnH)
+    const dnHit = this.add
+      .zone(dnBtnX + dnBtnW / 2, dnBtnY + dnBtnH / 2, dnBtnW, dnBtnH)
       .setInteractive();
-    stepHit.on('pointerup', (_p: Phaser.Input.Pointer, _lx: number, _ly: number, ev: Phaser.Types.Input.EventData) => {
+    dnHit.on('pointerup', (_p: Phaser.Input.Pointer, _lx: number, _ly: number, ev: Phaser.Types.Input.EventData) => {
       ev.stopPropagation();
-      this.useMakkahTime = false;
-      this.manualHour = (this.manualHour + 3) % 24;
-      this.applyLighting(locale);
+      this.toggleDayNightMode(locale);
       this.rebuildControlPanel(width, locale, strings);
     });
-    container.add(stepHit);
+    container.add(dnHit);
 
     // Audio categories
     const categories: Array<{ id: AudioCategoryId; label: string }> = [
@@ -617,35 +653,21 @@ export class WorldScene extends Phaser.Scene {
       const st = this.audioSystem.state[cat.id];
       const pct = Math.round(st.volume * 100);
 
-      container.add(
-        this.add.text(px + 14, rowY - 10, `${cat.label}: ${pct}%`, {
-          fontFamily: UI_FONT,
-          fontSize: '14px',
-          fontStyle: 'bold',
-          color: '#ffffff'
-        })
-      );
+      const labelText = this.createHudText(px + 14, rowY - 10, `${cat.label}: ${pct}%`, 14, '#f8fafc');
+      labelText.setOrigin(0, 0.5);
+      container.add(labelText);
 
-      const volW = 74;
+      const volW = 72;
       const volH = 32;
-      const volX = px + pw - 156;
+      const volX = px + pw - 154;
       const volBg = this.add.graphics();
-      volBg.fillStyle(0x1e314d, 1);
-      volBg.fillRoundedRect(volX, rowY - 14, volW, volH, 7);
+      volBg.fillStyle(0x1e293b, 1);
+      volBg.fillRoundedRect(volX, rowY - 26, volW, volH, 7);
       container.add(volBg);
 
-      container.add(
-        this.add
-          .text(volX + volW / 2, rowY + 2, 'VOL +', {
-            fontFamily: UI_FONT,
-            fontSize: '12px',
-            fontStyle: 'bold',
-            color: '#facc15'
-          })
-          .setOrigin(0.5)
-      );
+      container.add(this.createHudText(volX + volW / 2, rowY - 10, 'VOL +', 12, '#facc15'));
 
-      const volHit = this.add.zone(volX + volW / 2, rowY + 2, volW, volH).setInteractive();
+      const volHit = this.add.zone(volX + volW / 2, rowY - 10, volW, volH).setInteractive();
       volHit.on('pointerup', (_p: Phaser.Input.Pointer, _lx: number, _ly: number, ev: Phaser.Types.Input.EventData) => {
         ev.stopPropagation();
         this.audioSystem.unlock();
@@ -659,23 +681,22 @@ export class WorldScene extends Phaser.Scene {
       const muteH = 32;
       const muteX = px + pw - 76;
       const muteBg = this.add.graphics();
-      muteBg.fillStyle(st.muted ? 0x991b1b : 0x1e314d, 1);
-      muteBg.fillRoundedRect(muteX, rowY - 14, muteW, muteH, 7);
+      muteBg.fillStyle(st.muted ? 0x991b1b : 0x1e293b, 1);
+      muteBg.fillRoundedRect(muteX, rowY - 26, muteW, muteH, 7);
       container.add(muteBg);
 
       container.add(
-        this.add
-          .text(muteX + muteW / 2, rowY + 2, st.muted ? strings.muteLabel : strings.unmuteLabel, {
-            fontFamily: UI_FONT,
-            fontSize: '12px',
-            fontStyle: 'bold',
-            color: '#ffffff'
-          })
-          .setOrigin(0.5)
+        this.createHudText(
+          muteX + muteW / 2,
+          rowY - 10,
+          st.muted ? strings.muteLabel : strings.unmuteLabel,
+          12,
+          '#f8fafc'
+        )
       );
 
       const muteHit = this.add
-        .zone(muteX + muteW / 2, rowY + 2, muteW, muteH)
+        .zone(muteX + muteW / 2, rowY - 10, muteW, muteH)
         .setInteractive();
       muteHit.on('pointerup', (_p: Phaser.Input.Pointer, _lx: number, _ly: number, ev: Phaser.Types.Input.EventData) => {
         ev.stopPropagation();
