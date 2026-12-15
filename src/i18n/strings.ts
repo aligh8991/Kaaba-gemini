@@ -1,5 +1,7 @@
 import { LocaleCode } from '../types/project';
 
+export type { LocaleCode };
+
 export interface UiStrings {
   appTitle: string;
   appSubtitle: string;
@@ -118,4 +120,9 @@ const AR_STRINGS: UiStrings = {
 
 export function getStrings(locale: LocaleCode): UiStrings {
   return locale === 'ar' ? AR_STRINGS : EN_STRINGS;
+}
+
+export function applyDocumentLocale(locale: LocaleCode): void {
+  document.documentElement.lang = locale;
+  document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
 }
