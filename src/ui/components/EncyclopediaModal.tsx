@@ -1,13 +1,12 @@
-// src/ui/components/EncyclopediaModal.tsx
 import React, { useMemo, useState } from 'react';
 import { IMMUTABLE_QURAN_VERSES } from '../../data/quranData';
 import { PRAYER_LESSONS } from '../../data/prayerLessonsData';
 import { getStrings } from '../../i18n/strings';
-import { ActivePanelId, LocaleCode } from '../../types/project';
+import { ActiveOverlayId, LocaleCode } from '../../types/project';
 
 interface EncyclopediaModalProps {
   locale: LocaleCode;
-  onOpenModule: (panel: ActivePanelId) => void;
+  onOpenModule: (panel: ActiveOverlayId) => void;
   onClose: () => void;
 }
 
