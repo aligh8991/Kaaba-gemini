@@ -1,17 +1,19 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;600;700&display=swap');
+
 :root {
-  --bg-obsidian: #0b1320;
-  --bg-panel: #111b2e;
-  --bg-card: #18253d;
+  --bg-midnight: #060f26;
+  --bg-card: #0d1933;
+  --bg-card-elevated: #142447;
   --accent-gold: #eab308;
   --accent-gold-bright: #facc15;
   --text-primary: #f8fafc;
   --text-muted: #cbd5e1;
-  --border-subtle: rgba(234, 179, 8, 0.35);
-  --font-ui: "Inter", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
-  --font-quran: "Amiri", "Noto Naskh Arabic", serif;
+  --border-subtle: rgba(250, 204, 21, 0.28);
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
 }
@@ -24,70 +26,68 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: var(--bg-obsidian);
+  background-color: var(--bg-midnight);
   color: var(--text-primary);
-  font-family: var(--font-ui);
-  touch-action: manipulation;
+  font-family: 'Inter', 'Noto Sans Arabic', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 .app-shell {
   position: relative;
-  width: 100vw;
-  height: 100dvh;
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg-obsidian);
+  background: radial-gradient(circle at 50% 18%, #102147 0%, #060f26 75%);
 }
 
-/* Portrait-first mobile stage */
 .portrait-stage {
   position: relative;
   width: 100%;
   height: 100%;
-  max-width: 540px;
+  max-width: 480px;
+  max-height: 920px;
   overflow: hidden;
-  background: #0f172a;
+  background-color: var(--bg-midnight);
 }
 
 .phaser-host {
-  position: absolute;
-  inset: 0;
+  position: relative;
   width: 100%;
   height: 100%;
+  touch-action: none;
 }
 
 .phaser-host canvas {
   display: block;
   width: 100% !important;
   height: 100% !important;
-  touch-action: none;
 }
 
-/* Landscape orientation guard */
 .landscape-guard {
+  display: none;
   position: fixed;
   inset: 0;
-  z-index: 9999;
-  display: none;
-  flex-direction: column;
+  z-index: 90;
+  background: var(--bg-midnight);
+  color: var(--text-primary);
   align-items: center;
   justify-content: center;
-  padding: 24px;
   text-align: center;
-  background: rgba(11, 19, 32, 0.97);
-  color: var(--text-primary);
+  padding: 24px;
 }
 
 @media (orientation: landscape) and (max-height: 540px) {
   .landscape-guard {
     display: flex;
   }
+  .portrait-stage {
+    display: none;
+  }
 }
 
 .quran-arabic-text {
-  font-family: var(--font-quran);
-  direction: rtl;
-  unicode-bidi: isolate;
-  line-height: 2.1;
+  font-family: 'Noto Sans Arabic', 'Inter', system-ui, sans-serif;
+  line-height: 1.9;
 }
