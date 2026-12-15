@@ -19,7 +19,7 @@ interface RoamingNpcEntity {
 
 /**
  * Non-interactive background pilgrims and visitors roaming permitted courtyard paths.
- * Strictly no conversations, menus, quests, or interaction triggers[span_11](start_span)[span_11](end_span)[span_12](start_span)[span_12](end_span)[span_13](start_span)[span_13](end_span).
+ * Strictly no conversations, menus, quests, or interaction triggers.
  */
 export class RoamingNpcSystem {
   private npcs: RoamingNpcEntity[] = [];
@@ -74,7 +74,7 @@ export class RoamingNpcSystem {
       const x = cell.col * this.layout.navCellSize + this.layout.navCellSize / 2;
       const y = cell.row * this.layout.navCellSize + this.layout.navCellSize / 2;
       const preset = presets[i % presets.length];
-      const textures = generateCharacterSprites(this, preset, `npc_crowd_${i}`);
+      const textures = generateCharacterSprites(this.scene, preset, `npc_crowd_${i}`);
 
       const sprite = this.scene.add
         .sprite(x, y, textures.idleKey)
