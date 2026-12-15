@@ -18,11 +18,15 @@ export interface UiStrings {
   nightLabel: string;
   makkahTimeLabel: string;
   manualTimeLabel: string;
-  interactButton: string;
-  worldHint: string;
+  enterBuildingAction: string;
+  exitRoomAction: string;
+  inspectStationAction: string;
+  courtyardHint: string;
+  interiorHint: string;
   quranCenterTitle: string;
   prayerEducationTitle: string;
   encyclopediaTitle: string;
+  islamicHistoryTitle: string;
   settingsTitle: string;
   searchPlaceholder: string;
   allCategories: string;
@@ -42,7 +46,7 @@ export interface UiStrings {
 
 const EN_STRINGS: UiStrings = {
   appTitle: 'PROJECT KAABA',
-  appSubtitle: 'Interactive Courtyard Encyclopedia',
+  appSubtitle: 'Interactive Mataf & Corner Halls',
   languageToggleLabel: 'العربية',
   genderLabel: 'Pilgrim',
   malePilgrim: 'Male (Ihram)',
@@ -56,18 +60,22 @@ const EN_STRINGS: UiStrings = {
   nightLabel: 'Night',
   makkahTimeLabel: 'Makkah',
   manualTimeLabel: 'Manual',
-  interactButton: 'Open',
-  worldHint: 'Tap to walk • Pinch to zoom • Approach stations to open',
+  enterBuildingAction: 'Enter',
+  exitRoomAction: 'Exit to Courtyard',
+  inspectStationAction: 'Explore',
+  courtyardHint: 'Tap to walk • Pinch to zoom • Walk to corner doors to enter',
+  interiorHint: 'Tap to walk • Approach stations to study • Tap doorway mat to exit',
   quranCenterTitle: 'Quran Center (Uthmani Hafs)',
-  prayerEducationTitle: 'Prayer Education',
-  encyclopediaTitle: 'Courtyard Encyclopedia & Search',
-  settingsTitle: 'Audio, Time & Display Settings',
-  searchPlaceholder: 'Search lessons, verses, topics...',
-  allCategories: 'All Sections',
+  prayerEducationTitle: 'Prayer Education Hall',
+  encyclopediaTitle: 'Courtyard Library & Search',
+  islamicHistoryTitle: 'Islamic History Hall',
+  settingsTitle: 'Audio & Display Settings',
+  searchPlaceholder: 'Search verses, prayer lessons, history...',
+  allCategories: 'All',
   sourceLabel: 'Sources & References',
   scholarlyNotesLabel: 'Notes on Scholarly Differences',
   quranScriptNotice:
-    'Canonical KFGQPC Uthmani Hafs text is stored immutably and kept separate from translations.',
+    'Canonical KFGQPC Uthmani Hafs text is stored immutably and separated from translations.',
   catFootsteps: 'Footsteps',
   catCrowd: 'Courtyard Crowd',
   catWind: 'Breeze & Air',
@@ -76,12 +84,12 @@ const EN_STRINGS: UiStrings = {
   unmuteLabel: 'Unmute',
   closeLabel: 'Close',
   landscapeNoticeTitle: 'Portrait Mode Required',
-  landscapeNoticeBody: 'Please rotate your device back to portrait orientation to explore Project Kaaba.'
+  landscapeNoticeBody: 'Please rotate your device back to portrait orientation.'
 };
 
 const AR_STRINGS: UiStrings = {
   appTitle: 'مشروع الكعبة',
-  appSubtitle: 'موسوعة صحن المسجد الحرام التفاعلية',
+  appSubtitle: 'الصحن التفاعلي وقاعات الأركان',
   languageToggleLabel: 'English',
   genderLabel: 'الزائر / المعتمر',
   malePilgrim: 'ذكر (إحرام)',
@@ -95,14 +103,18 @@ const AR_STRINGS: UiStrings = {
   nightLabel: 'ليل',
   makkahTimeLabel: 'مكة',
   manualTimeLabel: 'يدوي',
-  interactButton: 'فتح',
-  worldHint: 'انقر للمشي • قرّب للتكبير • اقترب من المحطات التعليمية',
+  enterBuildingAction: 'دخول',
+  exitRoomAction: 'العودة إلى الصحن',
+  inspectStationAction: 'استعراض',
+  courtyardHint: 'انقر للمشي • قرّب للتكبير • توجّه إلى أبواب الأركان للدخول',
+  interiorHint: 'انقر للمشي • اقترب من المنصات للدراسة • توجّه للمخرج للعودة',
   quranCenterTitle: 'مركز القرآن الكريم (حفص العثماني)',
-  prayerEducationTitle: 'تعليم الصلاة',
-  encyclopediaTitle: 'الموسوعة والبحث',
-  settingsTitle: 'إعدادات الصوت والوقت والعرض',
-  searchPlaceholder: 'ابحث في الدروس والآيات والموضوعات...',
-  allCategories: 'جميع الأقسام',
+  prayerEducationTitle: 'قاعة تعليم الصلاة',
+  encyclopediaTitle: 'مكتبة الصحن والبحث',
+  islamicHistoryTitle: 'قاعة التاريخ الإسلامي',
+  settingsTitle: 'إعدادات الصوت والعرض',
+  searchPlaceholder: 'ابحث في الآيات ودروس الصلاة والتاريخ...',
+  allCategories: 'الكل',
   sourceLabel: 'المصادر والمراجع',
   scholarlyNotesLabel: 'تنبيهات حول الفروق الفقهية',
   quranScriptNotice:
@@ -115,7 +127,7 @@ const AR_STRINGS: UiStrings = {
   unmuteLabel: 'تشغيل',
   closeLabel: 'إغلاق',
   landscapeNoticeTitle: 'الوضع الرأسي مطلوب',
-  landscapeNoticeBody: 'يرجى تدوير الهاتف إلى الوضع الرأسي لمتابعة تجربة مشروع الكعبة.'
+  landscapeNoticeBody: 'يرجى تدوير الهاتف إلى الوضع الرأسي لمتابعة التجربة.'
 };
 
 export function getStrings(locale: LocaleCode): UiStrings {
