@@ -8,6 +8,7 @@ import {
   generateCharacterSprites
 } from '../character/characterAppearance';
 import { RoamingNpcSystem } from '../npc/npcSystem';
+import { AmbientLifeSystem } from '../environment/ambientLifeSystem';
 import {
   computeLightingForHour,
   formatHourClock,
@@ -25,6 +26,8 @@ import {
   WorldLayoutData
 } from '../map/worldLayout';
 
+const UI_FONT = '"Segoe UI", Roboto, "Noto Sans Arabic", "Noto Naskh Arabic", Arial, sans-serif';
+
 export class WorldScene extends Phaser.Scene {
   private layout!: WorldLayoutData;
   private player?: Phaser.GameObjects.Sprite;
@@ -32,10 +35,11 @@ export class WorldScene extends Phaser.Scene {
   private targetMarker?: Phaser.GameObjects.Graphics;
   private lightingOverlay?: Phaser.GameObjects.Rectangle;
   private npcSystem?: RoamingNpcSystem;
+  private ambientLife?: AmbientLifeSystem;
   private audioSystem = new AmbientAudioSystem();
 
   private waypoints: WorldPoint[] = [];
-  private readonly moveSpeed = 145;
+  private readonly moveSpeed = 150;
   private walkAnimTimer = 0;
   private walkStepFlag = false;
   private footstepSoundTimer = 0;
@@ -52,8 +56,8 @@ export class WorldScene extends Phaser.Scene {
   private isPinching = false;
   private lastPinchDistance = 0;
   private pointerDownPos: { x: number; y: number; time: number } | null = null;
-  private readonly minZoom = 0.45;
-  private readonly maxZoom = 2.2;
+  private readonly minZoom = 0.4;
+  private readonly maxZoom = 2.5;
 
   constructor() {
     super({ key: 'WorldScene' });
@@ -64,9 +68,13 @@ export class WorldScene extends Phaser.Scene {
     this.waypoints = [];
     this.activePointers.clear();
     this.isPinching = false;
+    this.lastPinchDistance = 0;
     this.panelOpen = false;
     this.useMakkahTime = true;
     this.manualHour = getMakkahHourFloat();
+
+    // Ensure multi-touch pointers are available on mobile browsers
+    this.input.addPointer(2);
 
     const { width, height } = this.scale;
     const locale = (this.game.registry.get('locale') as LocaleCode | undefined) ?? 'en';
@@ -103,34 +111,40 @@ export class WorldScene extends Phaser.Scene {
     // 3. Target destination indicator
     this.targetMarker = this.add.graphics().setDepth(4);
 
-    // 4. Non-interactive roaming NPCs
+    // 4. Non-interactive roaming NPCs (increased crowd)
     this.npcSystem = new RoamingNpcSystem(this, this.layout);
-    this.npcSystem.spawnCrowd(10);
+    this.npcSystem.spawnCrowd(26);
 
-    // 5. Player character with selected appearance
+    // 5. Living environment (birds, butterflies, bees, courtyard glow)
+    this.ambientLife = new AmbientLifeSystem(this, this.layout);
+    this.ambientLife.spawnAll();
+
+    // 6. Player character with selected appearance
     this.playerSprites = generateCharacterSprites(this, appearance, 'player_world');
     this.player = this.add
       .sprite(this.layout.spawnX, this.layout.spawnY, this.playerSprites.idleKey)
       .setOrigin(0.5, 0.78)
       .setDepth(5);
 
-    this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
+    this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
 
-    // 6. Day/night atmospheric lighting overlay
+    // 7. Day/night atmospheric lighting overlay
     this.lightingOverlay = this.add
-      .rectangle(0, 0, width * 2, height * 2, 0x000000, 0)
+      .rectangle(0, 0, this.layout.worldWidth, this.layout.worldHeight, 0x000000, 0)
       .setOrigin(0, 0)
       .setScrollFactor(0)
+      .setSize(width * 2, height * 2)
       .setDepth(15);
     this.applyLighting(locale);
 
-    // 7. Input listeners & HUD
+    // 8. Input listeners & HUD
     this.setupInputHandlers();
     this.createHud(width, height, locale, strings.backToMenu, strings.worldHint);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.cleanupInputHandlers();
       this.npcSystem?.destroy();
+      this.ambientLife?.destroy();
       this.audioSystem.destroy();
     });
   }
@@ -140,6 +154,7 @@ export class WorldScene extends Phaser.Scene {
     const locale = (this.game.registry.get('locale') as LocaleCode | undefined) ?? 'en';
 
     this.npcSystem?.update(delta);
+    this.ambientLife?.update(delta);
     this.applyLighting(locale);
 
     if (!this.player || !this.playerSprites) return;
@@ -214,6 +229,7 @@ export class WorldScene extends Phaser.Scene {
     this.input.on('pointerdown', this.handlePointerDown, this);
     this.input.on('pointermove', this.handlePointerMove, this);
     this.input.on('pointerup', this.handlePointerUp, this);
+    this.input.on('pointerupoutside', this.handlePointerUp, this);
     this.input.on('wheel', this.handleWheelZoom, this);
   }
 
@@ -221,18 +237,25 @@ export class WorldScene extends Phaser.Scene {
     this.input.off('pointerdown', this.handlePointerDown, this);
     this.input.off('pointermove', this.handlePointerMove, this);
     this.input.off('pointerup', this.handlePointerUp, this);
+    this.input.off('pointerupoutside', this.handlePointerUp, this);
     this.input.off('wheel', this.handleWheelZoom, this);
+  }
+
+  private getTwoPointerDistance(): number | null {
+    const entries = Array.from(this.activePointers.values());
+    if (entries.length < 2) return null;
+    return Math.hypot(entries[1].x - entries[0].x, entries[1].y - entries[0].y);
   }
 
   private handlePointerDown(pointer: Phaser.Input.Pointer): void {
     this.audioSystem.unlock();
     this.activePointers.set(pointer.id, { x: pointer.x, y: pointer.y });
 
-    if (this.activePointers.size >= 2) {
+    const pinchDist = this.getTwoPointerDistance();
+    if (pinchDist !== null) {
       this.isPinching = true;
       this.pointerDownPos = null;
-      const pts = Array.from(this.activePointers.values());
-      this.lastPinchDistance = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      this.lastPinchDistance = Math.max(1, pinchDist);
       return;
     }
 
@@ -245,20 +268,22 @@ export class WorldScene extends Phaser.Scene {
     if (!this.activePointers.has(pointer.id)) return;
     this.activePointers.set(pointer.id, { x: pointer.x, y: pointer.y });
 
-    if (this.activePointers.size >= 2) {
-      const pts = Array.from(this.activePointers.values());
-      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-      if (this.lastPinchDistance > 4) {
-        const scaleFactor = dist / this.lastPinchDistance;
-        const currentZoom = this.cameras.main.zoom;
+    const pinchDist = this.getTwoPointerDistance();
+    if (pinchDist !== null) {
+      this.isPinching = true;
+      this.pointerDownPos = null;
+
+      if (this.lastPinchDistance > 4 && pinchDist > 4) {
+        const ratio = pinchDist / this.lastPinchDistance;
+        const clampedRatio = Phaser.Math.Clamp(ratio, 0.75, 1.35);
         const nextZoom = Phaser.Math.Clamp(
-          currentZoom * scaleFactor,
+          this.cameras.main.zoom * clampedRatio,
           this.minZoom,
           this.maxZoom
         );
         this.cameras.main.setZoom(nextZoom);
       }
-      this.lastPinchDistance = dist;
+      this.lastPinchDistance = pinchDist;
     }
   }
 
@@ -266,12 +291,17 @@ export class WorldScene extends Phaser.Scene {
     const downInfo = this.pointerDownPos;
     this.activePointers.delete(pointer.id);
 
-    if (this.activePointers.size < 2) {
-      this.isPinching = false;
-      this.lastPinchDistance = 0;
+    const remainingDist = this.getTwoPointerDistance();
+    if (remainingDist !== null) {
+      this.lastPinchDistance = remainingDist;
+      return;
     }
 
-    if (this.isPinching || !downInfo || this.activePointers.size > 0 || this.panelOpen) {
+    const wasPinching = this.isPinching;
+    this.isPinching = false;
+    this.lastPinchDistance = 0;
+
+    if (wasPinching || !downInfo || this.activePointers.size > 0 || this.panelOpen) {
       this.pointerDownPos = null;
       return;
     }
@@ -280,7 +310,7 @@ export class WorldScene extends Phaser.Scene {
     const elapsed = this.time.now - downInfo.time;
     this.pointerDownPos = null;
 
-    if (movedDist < 16 && elapsed < 450) {
+    if (movedDist < 18 && elapsed < 500) {
       const worldPt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
       this.requestMoveToWorldPoint(worldPt.x, worldPt.y);
     }
@@ -292,7 +322,7 @@ export class WorldScene extends Phaser.Scene {
     _dx: number,
     dy: number
   ): void {
-    const step = dy > 0 ? -0.1 : 0.1;
+    const step = dy > 0 ? -0.12 : 0.12;
     const nextZoom = Phaser.Math.Clamp(
       this.cameras.main.zoom + step,
       this.minZoom,
@@ -325,8 +355,8 @@ export class WorldScene extends Phaser.Scene {
     if (this.waypoints.length > 0 && this.targetMarker) {
       const dest = this.waypoints[this.waypoints.length - 1];
       this.targetMarker.clear();
-      this.targetMarker.lineStyle(2, 0xd4af37, 0.9);
-      this.targetMarker.strokeCircle(dest.x, dest.y, 10);
+      this.targetMarker.lineStyle(2.5, 0xfacc15, 0.95);
+      this.targetMarker.strokeCircle(dest.x, dest.y, 11);
     } else {
       this.targetMarker?.clear();
     }
@@ -342,22 +372,25 @@ export class WorldScene extends Phaser.Scene {
     const strings = getStrings(locale);
 
     // Top-left MENU button
-    const btnW = 96;
-    const btnH = 36;
+    const btnW = 104;
+    const btnH = 42;
     const btnX = 14;
     const btnY = 14;
 
     const btnBg = this.add.graphics().setScrollFactor(0).setDepth(20);
-    btnBg.fillStyle(0x132033, 0.92);
-    btnBg.fillRoundedRect(btnX, btnY, btnW, btnH, 8);
-    btnBg.lineStyle(1, 0xd4af37, 0.65);
-    btnBg.strokeRoundedRect(btnX, btnY, btnW, btnH, 8);
+    btnBg.fillStyle(0x0f172a, 0.95);
+    btnBg.fillRoundedRect(btnX, btnY, btnW, btnH, 9);
+    btnBg.lineStyle(1.5, 0xfacc15, 0.8);
+    btnBg.strokeRoundedRect(btnX, btnY, btnW, btnH, 9);
 
     this.add
       .text(btnX + btnW / 2, btnY + btnH / 2, menuLabel, {
-        fontSize: '12px',
+        fontFamily: UI_FONT,
+        fontSize: '14px',
         fontStyle: 'bold',
-        color: '#e5c158'
+        color: '#facc15',
+        stroke: '#000000',
+        strokeThickness: 2
       })
       .setOrigin(0.5)
       .setScrollFactor(0)
@@ -380,22 +413,25 @@ export class WorldScene extends Phaser.Scene {
     });
 
     // Top-right Time & Audio drawer toggle button
-    const ctrlW = 168;
-    const ctrlH = 36;
+    const ctrlW = 192;
+    const ctrlH = 42;
     const ctrlX = width - ctrlW - 14;
     const ctrlY = 14;
 
     const ctrlBg = this.add.graphics().setScrollFactor(0).setDepth(20);
-    ctrlBg.fillStyle(0x132033, 0.92);
-    ctrlBg.fillRoundedRect(ctrlX, ctrlY, ctrlW, ctrlH, 8);
-    ctrlBg.lineStyle(1, 0xd4af37, 0.55);
-    ctrlBg.strokeRoundedRect(ctrlX, ctrlY, ctrlW, ctrlH, 8);
+    ctrlBg.fillStyle(0x0f172a, 0.95);
+    ctrlBg.fillRoundedRect(ctrlX, ctrlY, ctrlW, ctrlH, 9);
+    ctrlBg.lineStyle(1.5, 0xfacc15, 0.7);
+    ctrlBg.strokeRoundedRect(ctrlX, ctrlY, ctrlW, ctrlH, 9);
 
     this.timeBadgeText = this.add
       .text(ctrlX + ctrlW / 2, ctrlY + ctrlH / 2, '', {
-        fontSize: '11px',
+        fontFamily: UI_FONT,
+        fontSize: '13px',
         fontStyle: 'bold',
-        color: '#f8fafc'
+        color: '#ffffff',
+        stroke: '#000000',
+        strokeThickness: 2
       })
       .setOrigin(0.5)
       .setScrollFactor(0)
@@ -421,20 +457,24 @@ export class WorldScene extends Phaser.Scene {
 
     // Bottom hint banner
     const hintBg = this.add.graphics().setScrollFactor(0).setDepth(20);
-    const hintW = Math.min(340, width - 32);
-    const hintH = 32;
+    const hintW = Math.min(390, width - 28);
+    const hintH = 38;
     const hintX = (width - hintW) / 2;
     const hintY = height - hintH - 14;
 
-    hintBg.fillStyle(0x0b1320, 0.82);
-    hintBg.fillRoundedRect(hintX, hintY, hintW, hintH, 8);
-    hintBg.lineStyle(1, 0xd4af37, 0.35);
-    hintBg.strokeRoundedRect(hintX, hintY, hintW, hintH, 8);
+    hintBg.fillStyle(0x0f172a, 0.92);
+    hintBg.fillRoundedRect(hintX, hintY, hintW, hintH, 9);
+    hintBg.lineStyle(1.5, 0xfacc15, 0.5);
+    hintBg.strokeRoundedRect(hintX, hintY, hintW, hintH, 9);
 
     this.add
       .text(width / 2, hintY + hintH / 2, hintLabel, {
-        fontSize: '12px',
-        color: '#e2e8f0'
+        fontFamily: UI_FONT,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#f8fafc',
+        stroke: '#000000',
+        strokeThickness: 2
       })
       .setOrigin(0.5)
       .setScrollFactor(0)
@@ -451,20 +491,19 @@ export class WorldScene extends Phaser.Scene {
 
     if (!this.panelOpen) return;
 
-    const pw = Math.min(360, width - 28);
-    const ph = 310;
+    const pw = Math.min(400, width - 24);
+    const ph = 340;
     const px = (width - pw) / 2;
-    const py = 62;
+    const py = 66;
 
     const container = this.add.container(0, 0).setScrollFactor(0).setDepth(25);
     const bg = this.add.graphics();
-    bg.fillStyle(0x132033, 0.97);
+    bg.fillStyle(0x0f172a, 0.98);
     bg.fillRoundedRect(px, py, pw, ph, 14);
-    bg.lineStyle(1.5, 0xd4af37, 0.65);
+    bg.lineStyle(2, 0xfacc15, 0.8);
     bg.strokeRoundedRect(px, py, pw, ph, 14);
     container.add(bg);
 
-    // Block clicks inside drawer from moving character
     const blocker = this.add.zone(px + pw / 2, py + ph / 2, pw, ph).setInteractive();
     blocker.on('pointerdown', (_p: Phaser.Input.Pointer, _lx: number, _ly: number, ev: Phaser.Types.Input.EventData) => {
       ev.stopPropagation();
@@ -477,25 +516,28 @@ export class WorldScene extends Phaser.Scene {
 
     container.add(
       this.add
-        .text(px + pw / 2, py + 20, strings.audioPanelTitle, {
-          fontSize: '14px',
+        .text(px + pw / 2, py + 22, strings.audioPanelTitle, {
+          fontFamily: UI_FONT,
+          fontSize: '16px',
           fontStyle: 'bold',
-          color: '#e5c158'
+          color: '#facc15',
+          stroke: '#000000',
+          strokeThickness: 2
         })
         .setOrigin(0.5)
     );
 
-    // Time mode toggle (Makkah Time vs Manual Time)
-    const modeBtnW = 140;
-    const modeBtnH = 30;
-    const modeBtnX = px + 16;
-    const modeBtnY = py + 44;
+    // Time mode toggle
+    const modeBtnW = 152;
+    const modeBtnH = 34;
+    const modeBtnX = px + 14;
+    const modeBtnY = py + 46;
 
     const modeBg = this.add.graphics();
     modeBg.fillStyle(0x1e314d, 1);
-    modeBg.fillRoundedRect(modeBtnX, modeBtnY, modeBtnW, modeBtnH, 7);
-    modeBg.lineStyle(1, 0xd4af37, 0.5);
-    modeBg.strokeRoundedRect(modeBtnX, modeBtnY, modeBtnW, modeBtnH, 7);
+    modeBg.fillRoundedRect(modeBtnX, modeBtnY, modeBtnW, modeBtnH, 8);
+    modeBg.lineStyle(1.5, 0xfacc15, 0.6);
+    modeBg.strokeRoundedRect(modeBtnX, modeBtnY, modeBtnW, modeBtnH, 8);
     container.add(modeBg);
 
     container.add(
@@ -504,7 +546,7 @@ export class WorldScene extends Phaser.Scene {
           modeBtnX + modeBtnW / 2,
           modeBtnY + modeBtnH / 2,
           this.useMakkahTime ? strings.makkahTimeMode : strings.manualTimeMode,
-          { fontSize: '12px', fontStyle: 'bold', color: '#f8fafc' }
+          { fontFamily: UI_FONT, fontSize: '13px', fontStyle: 'bold', color: '#ffffff' }
         )
         .setOrigin(0.5)
     );
@@ -523,15 +565,15 @@ export class WorldScene extends Phaser.Scene {
     });
     container.add(modeHit);
 
-    // Step manual hour (+3h) button
-    const stepBtnW = 150;
-    const stepBtnH = 30;
-    const stepBtnX = px + pw - stepBtnW - 16;
-    const stepBtnY = py + 44;
+    // Step manual hour (+3h)
+    const stepBtnW = 166;
+    const stepBtnH = 34;
+    const stepBtnX = px + pw - stepBtnW - 14;
+    const stepBtnY = py + 46;
 
     const stepBg = this.add.graphics();
-    stepBg.fillStyle(this.useMakkahTime ? 0x152236 : 0xd4af37, 1);
-    stepBg.fillRoundedRect(stepBtnX, stepBtnY, stepBtnW, stepBtnH, 7);
+    stepBg.fillStyle(this.useMakkahTime ? 0x1e293b : 0xfacc15, 1);
+    stepBg.fillRoundedRect(stepBtnX, stepBtnY, stepBtnW, stepBtnH, 8);
     container.add(stepBg);
 
     container.add(
@@ -539,11 +581,12 @@ export class WorldScene extends Phaser.Scene {
         .text(
           stepBtnX + stepBtnW / 2,
           stepBtnY + stepBtnH / 2,
-          locale === 'ar' ? '+3 ساعات (وقت يدوي)' : '+3h Manual Hour',
+          locale === 'ar' ? '+3 ساعات (يدوي)' : '+3h Manual Hour',
           {
-            fontSize: '11px',
+            fontFamily: UI_FONT,
+            fontSize: '13px',
             fontStyle: 'bold',
-            color: this.useMakkahTime ? '#64748b' : '#0b1320'
+            color: this.useMakkahTime ? '#94a3b8' : '#0b1320'
           }
         )
         .setOrigin(0.5)
@@ -561,7 +604,7 @@ export class WorldScene extends Phaser.Scene {
     });
     container.add(stepHit);
 
-    // Audio categories with independent volume step & mute buttons
+    // Audio categories
     const categories: Array<{ id: AudioCategoryId; label: string }> = [
       { id: 'footsteps', label: strings.catFootsteps },
       { id: 'crowd', label: strings.catCrowd },
@@ -570,32 +613,34 @@ export class WorldScene extends Phaser.Scene {
     ];
 
     categories.forEach((cat, idx) => {
-      const rowY = py + 104 + idx * 46;
+      const rowY = py + 112 + idx * 52;
       const st = this.audioSystem.state[cat.id];
       const pct = Math.round(st.volume * 100);
 
       container.add(
-        this.add.text(px + 16, rowY - 8, `${cat.label}: ${pct}%`, {
-          fontSize: '12px',
-          color: '#f8fafc'
+        this.add.text(px + 14, rowY - 10, `${cat.label}: ${pct}%`, {
+          fontFamily: UI_FONT,
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: '#ffffff'
         })
       );
 
-      // Volume cycle button (25% -> 50% -> 80% -> 100%)
-      const volW = 68;
-      const volH = 28;
-      const volX = px + pw - 146;
+      const volW = 74;
+      const volH = 32;
+      const volX = px + pw - 156;
       const volBg = this.add.graphics();
       volBg.fillStyle(0x1e314d, 1);
-      volBg.fillRoundedRect(volX, rowY - 12, volW, volH, 6);
+      volBg.fillRoundedRect(volX, rowY - 14, volW, volH, 7);
       container.add(volBg);
 
       container.add(
         this.add
           .text(volX + volW / 2, rowY + 2, 'VOL +', {
-            fontSize: '11px',
+            fontFamily: UI_FONT,
+            fontSize: '12px',
             fontStyle: 'bold',
-            color: '#e5c158'
+            color: '#facc15'
           })
           .setOrigin(0.5)
       );
@@ -610,21 +655,21 @@ export class WorldScene extends Phaser.Scene {
       });
       container.add(volHit);
 
-      // Mute toggle button
-      const muteW = 62;
-      const muteH = 28;
-      const muteX = px + pw - 72;
+      const muteW = 68;
+      const muteH = 32;
+      const muteX = px + pw - 76;
       const muteBg = this.add.graphics();
-      muteBg.fillStyle(st.muted ? 0x7f1d1d : 0x1e314d, 1);
-      muteBg.fillRoundedRect(muteX, rowY - 12, muteW, muteH, 6);
+      muteBg.fillStyle(st.muted ? 0x991b1b : 0x1e314d, 1);
+      muteBg.fillRoundedRect(muteX, rowY - 14, muteW, muteH, 7);
       container.add(muteBg);
 
       container.add(
         this.add
           .text(muteX + muteW / 2, rowY + 2, st.muted ? strings.muteLabel : strings.unmuteLabel, {
-            fontSize: '11px',
+            fontFamily: UI_FONT,
+            fontSize: '12px',
             fontStyle: 'bold',
-            color: '#f8fafc'
+            color: '#ffffff'
           })
           .setOrigin(0.5)
       );
