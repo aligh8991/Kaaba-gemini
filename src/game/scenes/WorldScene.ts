@@ -63,7 +63,9 @@ export class WorldScene extends Phaser.Scene {
 
   private activePointers = new Map<number, { x: number; y: number }>();
   private isPinching = false;
+  private isDraggingPan = false;
   private lastPinchDistance = 0;
+  private lastDragScreenPos: { x: number; y: number } | null = null;
   private pointerDownPos: { x: number; y: number; time: number } | null = null;
   private readonly minZoom = 0.5;
   private readonly maxZoom = 2.4;
@@ -121,6 +123,8 @@ export class WorldScene extends Phaser.Scene {
   private teardownRoom(): void {
     this.waypoints = [];
     this.activePrompt = null;
+    this.isDraggingPan = false;
+    this.lastDragScreenPos = null;
     EventBus.emit(GameEvents.NEARBY_PROMPT_CHANGED, null);
     this.npcSystem?.destroy();
     this.npcSystem = undefined;
@@ -646,10 +650,14 @@ export class WorldScene extends Phaser.Scene {
     const d = this.getTwoPointerDistance();
     if (d !== null) {
       this.isPinching = true;
+      this.isDraggingPan = false;
       this.pointerDownPos = null;
+      this.lastDragScreenPos = null;
       this.lastPinchDistance = Math.max(1, d);
     } else if (!this.isPinching) {
       this.pointerDownPos = { x: pointer.x, y: pointer.y, time: this.time.now };
+      this.lastDragScreenPos = { x: pointer.x, y: pointer.y };
+      this.isDraggingPan = false;
     }
   }
 
@@ -657,9 +665,12 @@ export class WorldScene extends Phaser.Scene {
     if (!this.activePointers.has(pointer.id)) return;
     this.activePointers.set(pointer.id, { x: pointer.x, y: pointer.y });
     const d = this.getTwoPointerDistance();
+
     if (d !== null) {
       this.isPinching = true;
+      this.isDraggingPan = false;
       this.pointerDownPos = null;
+      this.lastDragScreenPos = null;
       if (this.lastPinchDistance > 4 && d > 4) {
         const ratio = Phaser.Math.Clamp(d / this.lastPinchDistance, 0.75, 1.35);
         this.cameras.main.setZoom(
@@ -667,24 +678,46 @@ export class WorldScene extends Phaser.Scene {
         );
       }
       this.lastPinchDistance = d;
+      return;
+    }
+
+    if (!this.isPinching && this.pointerDownPos && this.lastDragScreenPos) {
+      const movedFromStart = Math.hypot(
+        pointer.x - this.pointerDownPos.x,
+        pointer.y - this.pointerDownPos.y
+      );
+      if (movedFromStart > 12) {
+        this.isDraggingPan = true;
+        this.cameras.main.stopFollow();
+        const zoom = Math.max(0.25, this.cameras.main.zoom);
+        this.cameras.main.scrollX -= (pointer.x - this.lastDragScreenPos.x) / zoom;
+        this.cameras.main.scrollY -= (pointer.y - this.lastDragScreenPos.y) / zoom;
+      }
+      this.lastDragScreenPos = { x: pointer.x, y: pointer.y };
     }
   }
 
   private handlePointerUp(pointer: Phaser.Input.Pointer): void {
     const down = this.pointerDownPos;
+    const wasDragging = this.isDraggingPan;
     this.activePointers.delete(pointer.id);
+
     const rem = this.getTwoPointerDistance();
     if (rem !== null) {
       this.lastPinchDistance = rem;
       return;
     }
+
     const wasPinching = this.isPinching;
     this.isPinching = false;
+    this.isDraggingPan = false;
     this.lastPinchDistance = 0;
     this.pointerDownPos = null;
+    this.lastDragScreenPos = null;
 
-    if (wasPinching || !down || this.activePointers.size > 0) return;
-    if (Math.hypot(pointer.x - down.x, pointer.y - down.y) < 18 && this.time.now - down.time < 500) {
+    if (wasPinching || wasDragging || !down || this.activePointers.size > 0) return;
+
+    if (Math.hypot(pointer.x - down.x, pointer.y - down.y) < 12 && this.time.now - down.time < 500) {
       const wp = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
       this.requestMoveToWorldPoint(wp.x, wp.y);
     }
@@ -704,6 +737,8 @@ export class WorldScene extends Phaser.Scene {
 
   private requestMoveToWorldPoint(targetX: number, targetY: number): void {
     if (!this.player) return;
+    this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
+
     const cellSize = this.layout.navCellSize;
     const start = findNearestWalkableCell(
       this.layout.walkableGrid,
