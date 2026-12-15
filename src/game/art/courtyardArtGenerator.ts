@@ -10,9 +10,9 @@ function hash2d(x: number, y: number): number {
 
 export class CourtyardArtGenerator {
   /**
-   * Generates a high-density pixel-buffer Mataf courtyard floor
-   * with warm cream marble slabs, mineral grain, concentric Tawaf guide rings,
-   * and a golden Tawaf start alignment line from the Black Stone corner.
+   * Generates a crisp pixel-buffer Mataf courtyard floor with balanced warm marble
+   * slabs, subtle clustered mineral grain, perimeter trim borders, concentric Tawaf
+   * path rings, and a clean Tawaf start marker line from the Black Stone corner.
    */
   public static generateCourtyardGround(
     scene: Phaser.Scene,
@@ -23,7 +23,7 @@ export class CourtyardArtGenerator {
     kaabaW = 128,
     kaabaH = 112
   ): string {
-    const key = 'mp_courtyard_px_v5';
+    const key = 'mp_courtyard_px_v6';
     if (scene.textures.exists(key)) return key;
 
     const canvasTex = scene.textures.createCanvas(key, worldWidth, worldHeight);
@@ -50,31 +50,38 @@ export class CourtyardArtGenerator {
         const localX = x % slab;
         const parity = (slabX + slabY) % 2 === 0;
 
-        let r = parity ? 240 : 231;
-        let g = parity ? 226 : 213;
-        let b = parity ? 202 : 185;
+        // Perimeter walkway border band inside the arcade wall
+        const nearPerimeter =
+          x < 142 || x > worldWidth - 142 || y < 142 || y > worldHeight - 142;
 
+        let r = nearPerimeter ? (parity ? 228 : 219) : parity ? 241 : 233;
+        let g = nearPerimeter ? (parity ? 210 : 198) : parity ? 228 : 216;
+        let b = nearPerimeter ? (parity ? 178 : 164) : parity ? 205 : 189;
+
+        // Crisp 1px slab bevels (top/left sunlit edge, bottom/right mortar seam)
         if (localX === 0 || localY === 0) {
-          r = Math.min(255, r + 10);
-          g = Math.min(255, g + 10);
-          b = Math.min(255, b + 9);
+          r = Math.min(255, r + 9);
+          g = Math.min(255, g + 9);
+          b = Math.min(255, b + 8);
         } else if (localX === slab - 1 || localY === slab - 1) {
-          r = Math.max(0, r - 24);
-          g = Math.max(0, g - 24);
-          b = Math.max(0, b - 22);
+          r = Math.max(0, r - 22);
+          g = Math.max(0, g - 22);
+          b = Math.max(0, b - 20);
         }
 
-        const grain = hash2d(x, y);
-        if (grain > 0.74) {
-          r = Math.min(255, r + 6);
-          g = Math.min(255, g + 6);
-          b = Math.min(255, b + 5);
-        } else if (grain < 0.22) {
-          r = Math.max(0, r - 7);
-          g = Math.max(0, g - 7);
+        // Low-frequency clustered stone veining (avoids speckled visual noise)
+        const cluster = hash2d(x >> 2, y >> 2);
+        if (cluster > 0.84) {
+          r = Math.min(255, r + 5);
+          g = Math.min(255, g + 5);
+          b = Math.min(255, b + 4);
+        } else if (cluster < 0.14) {
+          r = Math.max(0, r - 6);
+          g = Math.max(0, g - 6);
           b = Math.max(0, b - 6);
         }
 
+        // Tawaf start alignment line radiating outward from Black Stone corner
         const vx = x - blackStoneX;
         const vy = y - blackStoneY;
         const diagDist = Math.hypot(vx, vy);
@@ -90,6 +97,7 @@ export class CourtyardArtGenerator {
           b = 38;
         }
 
+        // Concentric Tawaf path markers
         const dxK = x - kaabaCenterX;
         const dist = Math.hypot(dxK, dyK);
         for (const rad of rings) {
@@ -160,7 +168,7 @@ export class CourtyardArtGenerator {
           data[idx] = 56;
           data[idx + 1] = 44;
           data[idx + 2] = 28;
-          data[idx + 3] = 68;
+          data[idx + 3] = 72;
           continue;
         }
 
@@ -276,16 +284,16 @@ export class CourtyardArtGenerator {
     if (scene.textures.exists(key)) return key;
 
     const g = scene.make.graphics({ x: 0, y: 0 }, false);
-    g.fillStyle(0x3b2f1e, 0.22);
+    g.fillStyle(0x3b2f1e, 0.25);
     g.fillRoundedRect(3, 4, width - 3, height - 3, 9);
 
     g.fillStyle(0xf6efe2, 1);
     g.fillRoundedRect(0, 0, width - 3, height - 3, 9);
 
-    g.lineStyle(2, 0xc4a972, 0.9);
+    g.lineStyle(2, 0xc4a972, 1);
     g.strokeRoundedRect(1, 1, width - 5, height - 5, 8);
 
-    g.fillStyle(0xd4af37, 0.65);
+    g.fillStyle(0xd4af37, 0.85);
     g.fillRect(Math.floor((width - 3) / 2) - 1, 8, 2, height - 19);
 
     g.generateTexture(key, width, height);
@@ -302,16 +310,16 @@ export class CourtyardArtGenerator {
     if (scene.textures.exists(key)) return key;
 
     const g = scene.make.graphics({ x: 0, y: 0 }, false);
-    g.fillStyle(0x3b2f1e, 0.24);
+    g.fillStyle(0x3b2f1e, 0.26);
     g.fillRoundedRect(3, 3, width - 3, height - 3, 4);
 
     g.fillStyle(0x28382e, 1);
     g.fillRoundedRect(0, 0, width - 3, height - 3, 4);
 
-    g.lineStyle(2, 0xfacc15, 0.95);
+    g.lineStyle(2, 0xfacc15, 1);
     g.strokeRoundedRect(1, 1, width - 5, height - 5, 3);
 
-    g.fillStyle(0xfef08a, 0.85);
+    g.fillStyle(0xfef08a, 0.92);
     g.fillRect(6, 6, width - 15, height - 15);
 
     g.generateTexture(key, width, height);
@@ -393,7 +401,7 @@ export class CourtyardArtGenerator {
           data[idx] = 52;
           data[idx + 1] = 41;
           data[idx + 2] = 27;
-          data[idx + 3] = 64;
+          data[idx + 3] = 68;
           continue;
         }
 
@@ -500,8 +508,8 @@ export class CourtyardArtGenerator {
   }
 
   /**
-   * Generates a richly furnished interior room with bespoke carpets/rugs,
-   * wall bookshelves, study desks, prayer rows, or museum cases per room type.
+   * Generates a crisp pixel-RPG interior room with solid opaque woven carpets,
+   * thick 2.5D walls with front molding/trim, clear aisles, and grounded props.
    */
   public static generateInteriorRoomTexture(
     scene: Phaser.Scene,
@@ -512,66 +520,105 @@ export class CourtyardArtGenerator {
     exitX: number,
     exitY: number
   ): string {
-    const key = `mp_room_furnished_${roomId}_${roomW}x${roomH}`;
+    const key = `mp_room_rpg_v2_${roomId}_${roomW}x${roomH}`;
     if (scene.textures.exists(key)) return key;
 
     const g = scene.make.graphics({ x: 0, y: 0 }, false);
     const tile = 24;
 
-    // Warm stone floor slabs
+    // 1. Stone floor tiles with crisp 1px edge highlights/seams
     for (let y = 0; y < roomH; y += tile) {
       for (let x = 0; x < roomW; x += tile) {
         const even = (((x / tile) | 0) + ((y / tile) | 0)) % 2 === 0;
-        g.fillStyle(even ? 0xebdec8 : 0xe0d1b6, 1);
+        g.fillStyle(even ? 0xeadbc2 : 0xdecba9, 1);
         g.fillRect(x, y, tile, tile);
-        g.fillStyle(0xfaf3e6, 0.65);
+        g.fillStyle(0xf8f0e0, 1);
         g.fillRect(x, y, tile, 1);
         g.fillRect(x, y, 1, tile);
+        g.fillStyle(0xb9a382, 1);
+        g.fillRect(x, y + tile - 1, tile, 1);
       }
     }
 
-    // Perimeter stone walls
+    // 2. Solid, opaque woven rug / hall carpet with border & center medallion
+    const rugPalette: Record<
+      Exclude<RoomId, 'courtyard'>,
+      { base: number; border: number; accent: number }
+    > = {
+      quran_center: { base: 0x1d426e, border: 0xd4af37, accent: 0xfacc15 },
+      library: { base: 0x6b2c29, border: 0xd9a441, accent: 0xfde68a },
+      prayer_hall: { base: 0x184e38, border: 0xd4af37, accent: 0xfacc15 },
+      history_hall: { base: 0x56381e, border: 0xe0a938, accent: 0xfef08a }
+    };
+    const rp = rugPalette[roomId];
+
+    const rugX = 216;
+    const rugY = 120;
+    const rugW = roomW - 432;
+    const rugH = roomH - 216;
+
+    // Crisp drop shadow beneath rug
+    g.fillStyle(0x2c2214, 1);
+    g.fillRect(rugX + 3, rugY + 3, rugW, rugH);
+
+    // Solid opaque rug body
+    g.fillStyle(rp.base, 1);
+    g.fillRect(rugX, rugY, rugW, rugH);
+
+    // Outer & inner woven borders
+    g.lineStyle(3, rp.border, 1);
+    g.strokeRect(rugX + 2, rugY + 2, rugW - 4, rugH - 4);
+    g.lineStyle(1, rp.accent, 1);
+    g.strokeRect(rugX + 10, rugY + 10, rugW - 20, rugH - 20);
+
+    // Geometric corner & center diamond motifs on rug
+    const midX = Math.floor(rugX + rugW / 2);
+    const midY = Math.floor(rugY + rugH / 2);
+    g.fillStyle(rp.border, 1);
+    g.fillRect(midX - 18, midY - 6, 36, 12);
+    g.fillStyle(rp.accent, 1);
+    g.fillRect(midX - 8, midY - 3, 16, 6);
+
+    // 3. Thick 2.5D structural walls with top cap, wall face, and gold trim
     const wallT = 48;
-    g.fillStyle(0x131c2e, 1);
-    g.fillRect(0, 0, roomW, wallT);
-    g.fillRect(0, roomH - wallT, roomW, wallT);
+    // Side & bottom walls
+    g.fillStyle(0x111a2b, 1);
     g.fillRect(0, 0, wallT, roomH);
     g.fillRect(roomW - wallT, 0, wallT, roomH);
+    g.fillRect(0, roomH - wallT, roomW, wallT);
 
-    g.lineStyle(2, 0xd4af37, 0.9);
-    g.strokeRect(wallT, wallT, roomW - wallT * 2, roomH - wallT * 2);
+    // North wall with upper cap + lower 2.5D wall face
+    g.fillStyle(0x0c1322, 1);
+    g.fillRect(0, 0, roomW, 20);
+    g.fillStyle(0x1b2942, 1);
+    g.fillRect(0, 20, roomW, wallT - 20);
 
-    // Central patterned runner carpet leading from entrance
-    const carpetColorByRoom: Record<Exclude<RoomId, 'courtyard'>, number> = {
-      quran_center: 0x1e3a5f,
-      library: 0x5c2b29,
-      prayer_hall: 0x1b4332,
-      history_hall: 0x4a3520
-    };
-    const rugColor = carpetColorByRoom[roomId];
-    g.fillStyle(rugColor, 0.88);
-    g.fillRect(roomW / 2 - 56, 110, 112, roomH - 180);
-    g.lineStyle(2, 0xd4af37, 0.85);
-    g.strokeRect(roomW / 2 - 52, 114, 104, roomH - 188);
+    // Crisp wall trim lines
+    g.fillStyle(0xd4af37, 1);
+    g.fillRect(wallT, wallT - 2, roomW - wallT * 2, 2);
+    g.fillRect(wallT, roomH - wallT, roomW - wallT * 2, 2);
+    g.fillRect(wallT - 2, wallT, 2, roomH - wallT * 2);
+    g.fillRect(roomW - wallT, wallT, 2, roomH - wallT * 2);
 
-    // Wall bookcases / arched alcoves along north wall
+    // Built-in wall bookcases along north wall
     for (let sx = 84; sx < roomW - 110; sx += 88) {
-      g.fillStyle(0x4a2f1b, 1);
-      g.fillRect(sx, 10, 58, 32);
-      g.lineStyle(1.5, 0xd4af37, 0.85);
-      g.strokeRect(sx, 10, 58, 32);
-      // Colored book spines inside shelves
-      const spineColors = [0xd4af37, 0x2563eb, 0x059669, 0xdc2626, 0xf59e0b];
+      g.fillStyle(0x090e1a, 1);
+      g.fillRect(sx + 2, 12, 58, 30);
+      g.fillStyle(0x52321b, 1);
+      g.fillRect(sx, 10, 58, 30);
+      g.lineStyle(1.5, 0xd4af37, 1);
+      g.strokeRect(sx, 10, 58, 30);
+
+      const spineColors = [0xeab308, 0x2563eb, 0x059669, 0xdc2626, 0xf59e0b];
       for (let bx = sx + 5; bx < sx + 50; bx += 6) {
-        g.fillStyle(spineColors[(bx + sx) % spineColors.length], 0.9);
-        g.fillRect(bx, 15, 4, 9);
-        g.fillRect(bx, 28, 4, 9);
+        g.fillStyle(spineColors[(bx + sx) % spineColors.length], 1);
+        g.fillRect(bx, 14, 4, 9);
+        g.fillRect(bx, 27, 4, 9);
       }
     }
 
-    // Room-specific interior furniture
+    // 4. Room-specific architectural & furniture details with solid shadows
     if (roomId === 'quran_center') {
-      // Wooden rahle Mushaf reading benches with open white/gold Mushafs
       const benches = [
         { x: 96, y: 276 },
         { x: 96, y: 348 },
@@ -579,100 +626,108 @@ export class CourtyardArtGenerator {
         { x: 588, y: 348 }
       ];
       for (const b of benches) {
-        g.fillStyle(0x5c3a21, 1);
-        g.fillRoundedRect(b.x, b.y, 84, 24, 4);
-        g.lineStyle(1.5, 0xd4af37, 0.85);
-        g.strokeRoundedRect(b.x, b.y, 84, 24, 4);
-        // Open Mushaf pages on each bench
+        g.fillStyle(0x2d2012, 1);
+        g.fillRect(b.x + 2, b.y + 3, 84, 24);
+        g.fillStyle(0x633e22, 1);
+        g.fillRect(b.x, b.y, 84, 24);
+        g.lineStyle(1.5, 0xd4af37, 1);
+        g.strokeRect(b.x, b.y, 84, 24);
         for (const ox of [14, 52]) {
-          g.fillStyle(0xfefce8, 1);
+          g.fillStyle(0xfffbeb, 1);
           g.fillRect(b.x + ox, b.y + 5, 18, 14);
           g.fillStyle(0xca8a04, 1);
           g.fillRect(b.x + ox + 8, b.y + 5, 2, 14);
         }
       }
     } else if (roomId === 'library') {
-      // Double-sided bookshelves + central reading table with lamps & scrolls
       for (const sx of [96, 552]) {
-        g.fillStyle(0x4a2f1b, 1);
-        g.fillRoundedRect(sx, 288, 120, 28, 4);
-        g.lineStyle(1.5, 0xd4af37, 0.9);
-        g.strokeRoundedRect(sx, 288, 120, 28, 4);
+        g.fillStyle(0x2d2012, 1);
+        g.fillRect(sx + 2, 291, 120, 28);
+        g.fillStyle(0x52321b, 1);
+        g.fillRect(sx, 288, 120, 28);
+        g.lineStyle(1.5, 0xd4af37, 1);
+        g.strokeRect(sx, 288, 120, 28);
         for (let bx = sx + 8; bx < sx + 108; bx += 7) {
-          g.fillStyle(bx % 14 === 0 ? 0xfacc15 : 0x38bdf8, 0.85);
+          g.fillStyle(bx % 14 === 0 ? 0xfacc15 : 0x38bdf8, 1);
           g.fillRect(bx, 293, 4, 18);
         }
       }
-      // Central oak study table
-      g.fillStyle(0x6b4423, 1);
-      g.fillRoundedRect(324, 292, 120, 48, 6);
-      g.lineStyle(2, 0xd4af37, 0.9);
-      g.strokeRoundedRect(324, 292, 120, 48, 6);
-      // Open manuscripts & brass lamp on reading table
+      g.fillStyle(0x2d2012, 1);
+      g.fillRect(327, 295, 120, 48);
+      g.fillStyle(0x6e4624, 1);
+      g.fillRect(324, 292, 120, 48);
+      g.lineStyle(2, 0xd4af37, 1);
+      g.strokeRect(324, 292, 120, 48);
       g.fillStyle(0xfef9c3, 1);
       g.fillRect(342, 306, 22, 18);
       g.fillRect(404, 306, 22, 18);
       g.fillStyle(0xfacc15, 1);
       g.fillCircle(384, 315, 6);
     } else if (roomId === 'prayer_hall') {
-      // Decorative Mihrab arch on top wall + patterned prayer rows + inner pillars
+      // Mihrab niche on north wall
       g.fillStyle(0x064e3b, 1);
-      g.fillRoundedRect(roomW / 2 - 36, 8, 72, 38, 14);
-      g.lineStyle(2, 0xfacc15, 0.95);
-      g.strokeRoundedRect(roomW / 2 - 36, 8, 72, 38, 14);
+      g.fillRect(roomW / 2 - 36, 8, 72, 38);
+      g.lineStyle(2, 0xfacc15, 1);
+      g.strokeRect(roomW / 2 - 36, 8, 72, 38);
 
-      // Horizontal saff (prayer row) guide lines across green hall carpet
-      g.fillStyle(0x14532d, 0.65);
+      // Prayer rows (saff) with crisp gold markers
+      g.fillStyle(0x14532d, 1);
       g.fillRect(96, 236, roomW - 192, 168);
-      g.lineStyle(1.5, 0xfacc15, 0.75);
+      g.lineStyle(1.5, 0xfacc15, 1);
       g.strokeRect(96, 236, roomW - 192, 168);
       for (let ry = 268; ry <= 376; ry += 36) {
-        g.fillStyle(0xfacc15, 0.7);
+        g.fillStyle(0xfacc15, 1);
         g.fillRect(104, ry, roomW - 208, 2);
       }
 
-      // Inner hall columns
+      // Grounded stone pillars
       for (const px of [144, 600]) {
+        g.fillStyle(0x2d2012, 1);
+        g.fillRect(px + 2, 291, 24, 24);
         g.fillStyle(0xe8dac2, 1);
         g.fillRect(px, 288, 24, 24);
-        g.lineStyle(1.5, 0xd4af37, 0.9);
+        g.lineStyle(1.5, 0xd4af37, 1);
         g.strokeRect(px, 288, 24, 24);
       }
     } else if (roomId === 'history_hall') {
-      // Museum display pedestals with illuminated artifacts & calligraphy frames
       const cases = [
         { x: 108, y: 288 },
         { x: 348, y: 288 },
         { x: 588, y: 288 }
       ];
       for (const c of cases) {
-        g.fillStyle(0x2c1d11, 1);
-        g.fillRoundedRect(c.x, c.y, 72, 36, 5);
-        g.lineStyle(2, 0xd4af37, 0.92);
-        g.strokeRoundedRect(c.x, c.y, 72, 36, 5);
-        // Glass display top & golden artifact
-        g.fillStyle(0x1e3a5f, 0.7);
+        g.fillStyle(0x24170c, 1);
+        g.fillRect(c.x + 2, c.y + 3, 72, 36);
+        g.fillStyle(0x3b2616, 1);
+        g.fillRect(c.x, c.y, 72, 36);
+        g.lineStyle(2, 0xd4af37, 1);
+        g.strokeRect(c.x, c.y, 72, 36);
+        g.fillStyle(0x1e3a5f, 1);
         g.fillRect(c.x + 6, c.y + 6, 60, 24);
-        g.fillStyle(0xfef08a, 0.95);
+        g.fillStyle(0xfef08a, 1);
         g.fillRect(c.x + 26, c.y + 12, 20, 12);
       }
     }
 
-    // Interactive station lecterns / terminals
+    // 5. Interactive station pedestals with solid base shadow
     for (const st of stations) {
-      g.fillStyle(0x0f172a, 0.95);
-      g.fillRoundedRect(st.x - 24, st.y - 18, 48, 36, 6);
-      g.lineStyle(2, 0xfacc15, 0.95);
-      g.strokeRoundedRect(st.x - 24, st.y - 18, 48, 36, 6);
-      g.fillStyle(0xfacc15, 0.92);
+      g.fillStyle(0x090e1a, 1);
+      g.fillRect(st.x - 22, st.y - 14, 48, 36);
+      g.fillStyle(0x0f172a, 1);
+      g.fillRect(st.x - 24, st.y - 18, 48, 36);
+      g.lineStyle(2, 0xfacc15, 1);
+      g.strokeRect(st.x - 24, st.y - 18, 48, 36);
+      g.fillStyle(0xfacc15, 1);
       g.fillRect(st.x - 10, st.y - 6, 20, 12);
     }
 
-    // Exit threshold mat
-    g.fillStyle(0xb45309, 0.94);
-    g.fillRoundedRect(exitX - 32, exitY - 12, 64, 24, 6);
-    g.lineStyle(2, 0xfde047, 0.9);
-    g.strokeRoundedRect(exitX - 32, exitY - 12, 64, 24, 6);
+    // 6. Solid exit mat threshold
+    g.fillStyle(0x2d2012, 1);
+    g.fillRect(exitX - 30, exitY - 10, 64, 24);
+    g.fillStyle(0xb45309, 1);
+    g.fillRect(exitX - 32, exitY - 12, 64, 24);
+    g.lineStyle(2, 0xfde047, 1);
+    g.strokeRect(exitX - 32, exitY - 12, 64, 24);
 
     g.generateTexture(key, roomW, roomH);
     g.destroy();
