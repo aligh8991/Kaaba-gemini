@@ -27,45 +27,45 @@ export function formatHourClock(hourFloat: number): string {
   return `${hh}:${mm}`;
 }
 
+/**
+ * Uses warm amber/gold at dawn/sunset and deep midnight-indigo at night
+ * rather than a flat gray screen wash.
+ */
 export function computeLightingForHour(hourFloat: number): LightingState {
   const h = ((hourFloat % 24) + 24) % 24;
 
   if (h >= 5.5 && h < 7.5) {
-    // Dawn / Fajr transition
     return {
       phaseLabelEn: 'Dawn',
       phaseLabelAr: 'الفجر',
       overlayColor: 0xf59e0b,
-      overlayAlpha: 0.14,
+      overlayAlpha: 0.11,
       isNight: false
     };
   }
   if (h >= 7.5 && h < 16.5) {
-    // Bright courtyard daytime
     return {
       phaseLabelEn: 'Day',
       phaseLabelAr: 'النهار',
       overlayColor: 0xfffbeb,
-      overlayAlpha: 0.04,
+      overlayAlpha: 0.0,
       isNight: false
     };
   }
   if (h >= 16.5 && h < 18.5) {
-    // Sunset / Maghrib transition
     return {
       phaseLabelEn: 'Sunset',
       phaseLabelAr: 'الغروب',
-      overlayColor: 0xea580c,
-      overlayAlpha: 0.22,
+      overlayColor: 0xd97706,
+      overlayAlpha: 0.15,
       isNight: false
     };
   }
-  // Evening / Night
   return {
     phaseLabelEn: 'Night',
     phaseLabelAr: 'الليل',
-    overlayColor: 0x0f172a,
-    overlayAlpha: 0.44,
+    overlayColor: 0x071024,
+    overlayAlpha: 0.28,
     isNight: true
   };
 }
