@@ -233,12 +233,12 @@ export class WorldScene extends Phaser.Scene {
 
     for (const bldg of this.layout.buildings) {
       this.warmLightsContainer.add(
-        this.createWarmPoolGraphics(bldg.doorX, bldg.doorY, 68)
+        this.createWarmPoolGraphics(bldg.doorX, bldg.doorY, 72)
       );
     }
 
     for (const lamp of this.getCourtyardLampPositions()) {
-      this.warmLightsContainer.add(this.createWarmPoolGraphics(lamp.x, lamp.y, 52));
+      this.warmLightsContainer.add(this.createWarmPoolGraphics(lamp.x, lamp.y, 56));
     }
   }
 
@@ -261,8 +261,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * Draws connected horizontal & vertical colonnade arches/porticoes linking the
-   * column piers so the courtyard perimeter reads as architectural arcades.
+   * Builds continuous arched gallery arcades around the courtyard perimeter,
+   * matching the multi-arch gallery rhythm seen around the Haram courtyard.
    */
   private buildColonnadePorticoes(): void {
     if (!this.worldContainer) return;
@@ -285,29 +285,28 @@ export class WorldScene extends Phaser.Scene {
       const spanW = x2 - x1;
       if (spanW <= 8) return;
 
-      // Grounded shadow under portico lintel
-      g.fillStyle(0x362a1d, 0.24);
+      g.fillStyle(0x362a1d, 0.22);
       g.fillRect(x1 + 2, y + 4, spanW, h);
 
-      // Upper architrave / lintel beam
+      // Upper gallery frieze + cream stone lintel + gold trim
       g.fillStyle(0x233552, 1);
-      g.fillRect(x1, y, spanW, 6);
-      g.fillStyle(0xe8dac2, 1);
-      g.fillRect(x1, y + 6, spanW, h - 8);
+      g.fillRect(x1, y, spanW, 5);
+      g.fillStyle(0xf2e7d0, 1);
+      g.fillRect(x1, y + 5, spanW, h - 7);
       g.fillStyle(0xd4af37, 1);
-      g.fillRect(x1, y, spanW, 1);
+      g.fillRect(x1, y + 4, spanW, 1);
       g.fillRect(x1, y + h - 2, spanW, 2);
 
-      // Arched bays along the span
+      // Arched bays along the gallery
       const bayW = spanW / archCount;
       for (let i = 0; i < archCount; i++) {
         const bx = x1 + i * bayW;
         const archW = Math.max(8, bayW - 6);
         const archX = bx + (bayW - archW) / 2;
-        g.fillStyle(0x142033, 1);
-        g.fillRoundedRect(archX, y + 8, archW, Math.max(6, h - 11), 4);
-        g.lineStyle(1, 0xd4af37, 0.85);
-        g.strokeRoundedRect(archX, y + 8, archW, Math.max(6, h - 11), 4);
+        g.fillStyle(0x162238, 1);
+        g.fillRoundedRect(archX, y + 7, archW, Math.max(6, h - 10), 4);
+        g.lineStyle(1, 0xd4af37, 0.9);
+        g.strokeRoundedRect(archX, y + 7, archW, Math.max(6, h - 10), 4);
       }
     };
 
@@ -321,15 +320,15 @@ export class WorldScene extends Phaser.Scene {
       const spanH = y2 - y1;
       if (spanH <= 8) return;
 
-      g.fillStyle(0x362a1d, 0.24);
+      g.fillStyle(0x362a1d, 0.22);
       g.fillRect(x + 3, y1 + 3, w, spanH);
 
       g.fillStyle(0x233552, 1);
-      g.fillRect(x, y1, 6, spanH);
-      g.fillStyle(0xe8dac2, 1);
-      g.fillRect(x + 6, y1, w - 8, spanH);
+      g.fillRect(x, y1, 5, spanH);
+      g.fillStyle(0xf2e7d0, 1);
+      g.fillRect(x + 5, y1, w - 7, spanH);
       g.fillStyle(0xd4af37, 1);
-      g.fillRect(x, y1, 1, spanH);
+      g.fillRect(x + 4, y1, 1, spanH);
       g.fillRect(x + w - 2, y1, 2, spanH);
 
       const bayH = spanH / archCount;
@@ -337,10 +336,10 @@ export class WorldScene extends Phaser.Scene {
         const by = y1 + i * bayH;
         const archH = Math.max(8, bayH - 6);
         const archY = by + (bayH - archH) / 2;
-        g.fillStyle(0x142033, 1);
-        g.fillRoundedRect(x + 8, archY, Math.max(6, w - 11), archH, 4);
-        g.lineStyle(1, 0xd4af37, 0.85);
-        g.strokeRoundedRect(x + 8, archY, Math.max(6, w - 11), archH, 4);
+        g.fillStyle(0x162238, 1);
+        g.fillRoundedRect(x + 7, archY, Math.max(6, w - 10), archH, 4);
+        g.lineStyle(1, 0xd4af37, 0.9);
+        g.strokeRoundedRect(x + 7, archY, Math.max(6, w - 10), archH, 4);
       }
     };
 
@@ -408,10 +407,8 @@ export class WorldScene extends Phaser.Scene {
     this.groundImage = this.add.image(0, 0, groundKey).setOrigin(0, 0).setDepth(0);
     this.worldContainer.add(this.groundImage);
 
-    // Connect perimeter piers into arcade porticoes
     this.buildColonnadePorticoes();
 
-    // Grounded courtyard lamp posts with base shadow, iron post, and warm lantern head
     for (const lamp of this.getCourtyardLampPositions()) {
       const lg = this.add.graphics().setDepth(2);
       lg.fillStyle(0x362a1d, 0.34);
@@ -453,23 +450,22 @@ export class WorldScene extends Phaser.Scene {
       } else if (obs.kind === 'arcade_wall' || obs.kind === 'column') {
         const g = this.add.graphics().setDepth(2);
         if (obs.kind === 'arcade_wall') {
-          g.fillStyle(0x142033, 1);
+          g.fillStyle(0x162238, 1);
           g.fillRect(obs.x, obs.y, obs.w, obs.h);
-          g.fillStyle(0x233552, 1);
+          g.fillStyle(0x283c5e, 1);
           g.fillRect(obs.x, obs.y, obs.w, 12);
-          g.lineStyle(1.5, 0xd4af37, 0.85);
+          g.lineStyle(1.5, 0xd4af37, 0.9);
           g.strokeRect(obs.x + 1, obs.y + 1, obs.w - 2, obs.h - 2);
         } else {
-          // Ground shadow + base + directional column pier + capital
           g.fillStyle(0x362a1d, 0.32);
           g.fillRect(obs.x + 3, obs.y + 4, obs.w, obs.h);
           g.fillStyle(0xb8a382, 1);
           g.fillRect(obs.x - 2, obs.y + obs.h - 4, obs.w + 4, 4);
-          g.fillStyle(0xeadbc2, 1);
+          g.fillStyle(0xf2e7d0, 1);
           g.fillRect(obs.x, obs.y + 3, obs.w - 4, obs.h - 7);
           g.fillStyle(0xc8b393, 1);
           g.fillRect(obs.x + obs.w - 4, obs.y + 3, 4, obs.h - 7);
-          g.fillStyle(0xf8efe0, 1);
+          g.fillStyle(0xfcf6ea, 1);
           g.fillRect(obs.x - 2, obs.y, obs.w + 4, 4);
           g.lineStyle(1, 0x7d6b52, 0.9);
           g.strokeRect(obs.x, obs.y, obs.w, obs.h);
@@ -486,6 +482,12 @@ export class WorldScene extends Phaser.Scene {
           .setOrigin(0.5, 0.5)
           .setDepth(3)
       );
+
+      // Subtle door threshold indicator ring so the entrance door is unmistakable
+      const doorIndicator = this.add.graphics().setDepth(3);
+      doorIndicator.lineStyle(1.5, 0xfacc15, 0.85);
+      doorIndicator.strokeRoundedRect(bldg.doorX - 16, bldg.doorY - 8, 32, 16, 4);
+      this.worldContainer.add(doorIndicator);
 
       const label = locale === 'ar' ? bldg.name_ar : bldg.name_en;
       const txt = this.add
