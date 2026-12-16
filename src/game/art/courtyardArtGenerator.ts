@@ -26,7 +26,7 @@ export class CourtyardArtGenerator {
     kaabaW = 128,
     kaabaH = 112
   ): string {
-    const key = 'mp_courtyard_px_v8';
+    const key = 'mp_courtyard_px_v9';
     if (scene.textures.exists(key)) return key;
 
     const canvasTex = scene.textures.createCanvas(key, worldWidth, worldHeight);
@@ -38,7 +38,6 @@ export class CourtyardArtGenerator {
     const imgData = ctx.createImageData(worldWidth, worldHeight);
     const data = imgData.data;
 
-    // Chunky pixel-art slab size so individual pixels read crisply
     const pxStep = 2;
     const slab = 24;
     const rings = [126, 192, 258, 324];
@@ -68,14 +67,12 @@ export class CourtyardArtGenerator {
             ? [242, 228, 202]
             : [232, 215, 187];
 
-        // Top-left warm sunlit bevel vs bottom-right cool-shifted mortar seam
         if (localX < pxStep || localY < pxStep) {
           [r, g, b] = clampRgb(r + 10, g + 9, b + 6);
         } else if (localX >= slab - pxStep || localY >= slab - pxStep) {
           [r, g, b] = clampRgb(r - 24, g - 25, b - 20);
         }
 
-        // Tawaf start alignment line radiating from Black Stone corner
         const vx = qx - blackStoneX;
         const vy = qy - blackStoneY;
         const diagDist = Math.hypot(vx, vy);
@@ -89,7 +86,6 @@ export class CourtyardArtGenerator {
           [r, g, b] = [184, 134, 34];
         }
 
-        // Concentric Tawaf path rings
         const dxK = qx - kaabaCenterX;
         const dist = Math.hypot(dxK, dyK);
         for (const rad of rings) {
@@ -115,85 +111,82 @@ export class CourtyardArtGenerator {
   }
 
   /**
-   * Generates a crisp pixel-art Kaaba on a 64x56 pixel grid upscaled cleanly
-   * to target size, featuring Shadhrawan marble base, Kiswah cloth, Hizam gold
-   * band, ornate Sitara curtain, elevated gold door, rolling/stepped stairway,
-   * projecting Meezab al-Rahmah spout, and Black Stone corner.
+   * Generates a 3/4 RPG pixel-art Kaaba on a 64x56 grid upscaled cleanly:
+   * - Top roof plane with projecting Meezab al-Rahmah spout
+   * - Tall front Kiswah wall with Hizam gold band, Sitara curtain, elevated door & Black Stone
+   * - Shadhrawan marble plinth & mobile stairway anchored cleanly along the bottom edge
    */
   public static generateKaabaTexture(
     scene: Phaser.Scene,
     width = 128,
     height = 112
   ): string {
-    const key = `mp_kaaba_px_v8_${width}x${height}`;
+    const key = `mp_kaaba_px_v9_${width}x${height}`;
     if (scene.textures.exists(key)) return key;
 
     const gw = 64;
     const gh = 56;
     const grid = scene.make.graphics({ x: 0, y: 0 }, false);
 
-    // 1. Grounded cast shadow (bottom-right)
+    // 1. Grounded cast shadow beneath the bottom base & stairs
     grid.fillStyle(0x2e2318, 0.36);
-    grid.fillRect(6, 7, 54, 46);
+    grid.fillRect(7, 10, 52, 43);
 
-    // 2. Meezab al-Rahmah (gold rainwater spout) jutting out toward left/Hijr Ismail
-    grid.fillStyle(0x854d0e, 1);
-    grid.fillRect(1, 14, 5, 3);
-    grid.fillStyle(0xfacc15, 1);
-    grid.fillRect(1, 13, 5, 2);
-
-    // 3. Shadhrawan marble plinth base around the Kaaba
-    grid.fillStyle(0xd8ccb6, 1);
-    grid.fillRect(3, 3, 52, 46);
-    grid.fillStyle(0xf5efe2, 1);
-    grid.fillRect(3, 3, 50, 2);
-    grid.fillRect(3, 3, 2, 44);
-    grid.fillStyle(0x9e8f75, 1);
-    grid.fillRect(3, 47, 52, 2);
-    grid.fillRect(53, 3, 2, 46);
-
-    // 4. Main Kiswah cube (top-left lit side vs deeper indigo-black right/lower side)
-    const kx = 5;
-    const ky = 5;
+    const kx = 6;
     const kw = 48;
-    const kh = 42;
+    const roofTopY = 5;
+    const roofH = 11; // Top roof plane
+    const wallY = roofTopY + roofH; // Front vertical Kiswah face starts here
+    const wallH = 29; // Tall front facade so it reads as 3/4 RPG, not top-down map
+    const baseY = wallY + wallH; // Bottom Shadhrawan base sits at the bottom of the wall
+    const baseH = 3;
 
-    grid.fillStyle(0x181c29, 1);
-    grid.fillRect(kx, ky, kw, kh);
+    // 2. Meezab al-Rahmah (gold rainwater spout) jutting left from roof edge
+    grid.fillStyle(0x92400e, 1);
+    grid.fillRect(1, roofTopY + 5, 5, 3);
+    grid.fillStyle(0xfacc15, 1);
+    grid.fillRect(1, roofTopY + 4, 5, 2);
 
-    // Slightly deeper right & lower face shading (no pillow shading)
-    grid.fillStyle(0x0d1019, 1);
-    grid.fillRect(kx + 32, ky + 2, kw - 34, kh - 4);
-    grid.fillRect(kx + 2, ky + 32, kw - 4, kh - 34);
+    // 3. Top Roof Plane (3/4 overhead cap)
+    grid.fillStyle(0x1f2536, 1);
+    grid.fillRect(kx, roofTopY, kw, roofH);
+    grid.fillStyle(0x121622, 1);
+    grid.fillRect(kx + 34, roofTopY + 1, kw - 35, roofH - 2);
+    // Top-left sunlit roof edge
+    grid.fillStyle(0x7c8ca8, 1);
+    grid.fillRect(kx, roofTopY, kw, 1);
+    grid.fillRect(kx, roofTopY, 1, roofH);
 
-    // Top-left cool/gold rim highlight & bottom-right deep shadow rim
-    grid.fillStyle(0x6c7a96, 1);
-    grid.fillRect(kx, ky, kw, 1);
-    grid.fillRect(kx, ky, 1, kh);
+    // 4. Tall Front Kiswah Wall
+    grid.fillStyle(0x161924, 1);
+    grid.fillRect(kx, wallY, kw, wallH);
+    // Right-side shadow shading along front wall
+    grid.fillStyle(0x0c0e16, 1);
+    grid.fillRect(kx + 34, wallY, kw - 34, wallH);
+    // Left & right crisp edges
+    grid.fillStyle(0x58657d, 1);
+    grid.fillRect(kx, wallY, 1, wallH);
     grid.fillStyle(0x06070c, 1);
-    grid.fillRect(kx, ky + kh - 1, kw, 1);
-    grid.fillRect(kx + kw - 1, ky, 1, kh);
+    grid.fillRect(kx + kw - 1, wallY, 1, wallH);
 
-    // 5. Gold Hizam calligraphy band across upper Kiswah
-    const bandY = ky + 10;
+    // 5. Gold Hizam band across front Kiswah wall
+    const bandY = wallY + 4;
     grid.fillStyle(0xfef08a, 1);
     grid.fillRect(kx + 1, bandY, kw - 2, 1);
     grid.fillStyle(0xd4af37, 1);
     grid.fillRect(kx + 1, bandY + 1, kw - 2, 4);
     grid.fillStyle(0x92400e, 1);
     grid.fillRect(kx + 1, bandY + 5, kw - 2, 1);
-
-    // Gold calligraphic motifs along Hizam
     grid.fillStyle(0xfacc15, 1);
     for (let cx = kx + 4; cx < kx + kw - 5; cx += 4) {
       grid.fillRect(cx, bandY + 2, 2, 2);
     }
 
-    // 6. Ornate embroidered Sitara curtain around the door
+    // 6. Sitara curtain & Bab al-Kaaba (elevated golden door) on front wall
     const sitaraX = kx + 27;
-    const sitaraY = ky + 17;
+    const sitaraY = wallY + 9;
     const sitaraW = 14;
-    const sitaraH = 22;
+    const sitaraH = 19;
 
     grid.fillStyle(0x111521, 1);
     grid.fillRect(sitaraX, sitaraY, sitaraW, sitaraH);
@@ -202,48 +195,52 @@ export class CourtyardArtGenerator {
     grid.fillRect(sitaraX, sitaraY, 2, sitaraH);
     grid.fillRect(sitaraX + sitaraW - 2, sitaraY, 2, sitaraH);
 
-    // 7. Bab al-Kaaba (elevated golden door)
     const doorX = sitaraX + 4;
-    const doorY = sitaraY + 5;
+    const doorY = sitaraY + 4;
     const doorW = 6;
-    const doorH = 15;
+    const doorH = 14;
 
     grid.fillStyle(0xfef08a, 1);
     grid.fillRect(doorX, doorY, doorW, doorH);
     grid.fillStyle(0xeab308, 1);
     grid.fillRect(doorX + 1, doorY + 1, doorW - 2, doorH - 2);
     grid.fillStyle(0x854d0e, 1);
-    grid.fillRect(doorX + 2, doorY + 3, 2, 4);
-    grid.fillRect(doorX + 2, doorY + 9, 2, 4);
+    grid.fillRect(doorX + 2, doorY + 3, 2, 3);
+    grid.fillRect(doorX + 2, doorY + 8, 2, 3);
 
-    // 8. Wheeled / Stepped Stairway positioned below/beside the Kaaba door
-    const stairX = doorX - 2;
-    const stairY = ky + kh + 1;
-    // Wheels at bottom of mobile stairway
-    grid.fillStyle(0x1e293b, 1);
-    grid.fillRect(stairX, stairY + 5, 2, 2);
-    grid.fillRect(stairX + 8, stairY + 5, 2, 2);
-    // Stepped treads & handrail
-    grid.fillStyle(0xd4af37, 1);
-    grid.fillRect(stairX + 1, stairY, 8, 1);
-    grid.fillStyle(0xf8fafc, 1);
-    grid.fillRect(stairX + 1, stairY + 1, 8, 2);
-    grid.fillStyle(0xcbd5e1, 1);
-    grid.fillRect(stairX + 1, stairY + 3, 8, 2);
-
-    // 9. Black Stone (al-Hajar al-Aswad) at bottom-right corner with silver collar
+    // 7. Black Stone (al-Hajar al-Aswad) at bottom-right corner of front wall
     const bsX = kx + kw - 2;
-    const bsY = ky + kh - 8;
+    const bsY = baseY - 7;
     grid.fillStyle(0xe2e8f0, 1);
     grid.fillRect(bsX, bsY, 2, 5);
     grid.fillStyle(0x18181b, 1);
     grid.fillRect(bsX, bsY + 1, 1, 3);
 
+    // 8. Shadhrawan Marble Base anchored cleanly along the bottom edge
+    grid.fillStyle(0xf5efe2, 1);
+    grid.fillRect(kx - 1, baseY, kw + 2, 1);
+    grid.fillStyle(0xd8ccb6, 1);
+    grid.fillRect(kx - 1, baseY + 1, kw + 2, 1);
+    grid.fillStyle(0x96866c, 1);
+    grid.fillRect(kx - 1, baseY + 2, kw + 2, 1);
+
+    // 9. Wheeled Stairway anchored along the bottom base below the door
+    const stairX = doorX - 2;
+    const stairY = baseY + baseH - 1;
+    grid.fillStyle(0xd4af37, 1);
+    grid.fillRect(stairX + 1, stairY, 8, 1);
+    grid.fillStyle(0xf8fafc, 1);
+    grid.fillRect(stairX + 1, stairY + 1, 8, 2);
+    grid.fillStyle(0xcbd5e1, 1);
+    grid.fillRect(stairX + 1, stairY + 3, 8, 1);
+    grid.fillStyle(0x1e293b, 1);
+    grid.fillRect(stairX, stairY + 4, 2, 2);
+    grid.fillRect(stairX + 8, stairY + 4, 2, 2);
+
     const rawKey = `${key}_raw`;
     grid.generateTexture(rawKey, gw, gh);
     grid.destroy();
 
-    // Upscale cleanly onto target canvas without smoothing
     const canvasTex = scene.textures.createCanvas(key, width, height);
     if (!canvasTex) {
       throw new Error('Failed to create Kaaba CanvasTexture');
@@ -261,7 +258,7 @@ export class CourtyardArtGenerator {
     width = 22,
     height = 84
   ): string {
-    const key = `mp_hijr_px_v8_${width}x${height}`;
+    const key = `mp_hijr_px_v9_${width}x${height}`;
     if (scene.textures.exists(key)) return key;
 
     const g = scene.make.graphics({ x: 0, y: 0 }, false);
@@ -293,7 +290,7 @@ export class CourtyardArtGenerator {
     width = 24,
     height = 26
   ): string {
-    const key = `mp_maqam_px_v8_${width}x${height}`;
+    const key = `mp_maqam_px_v9_${width}x${height}`;
     if (scene.textures.exists(key)) return key;
 
     const g = scene.make.graphics({ x: 0, y: 0 }, false);
@@ -324,7 +321,7 @@ export class CourtyardArtGenerator {
     scene: Phaser.Scene,
     bldg: CornerBuildingDef
   ): string {
-    const key = `mp_bldg_25d_v8_${bldg.id}_${bldg.w}x${bldg.h}`;
+    const key = `mp_bldg_25d_v9_${bldg.id}_${bldg.w}x${bldg.h}`;
     if (scene.textures.exists(key)) return key;
 
     const themeByRoom: Record<
@@ -394,7 +391,7 @@ export class CourtyardArtGenerator {
     const pxStep = 2;
     const bodyW = bldg.w - 8;
     const bodyH = bldg.h - 10;
-    const roofH = Math.floor(bodyH * 0.56);
+    const roofH = Math.floor(bodyH * 0.42);
     const facadeTop = roofH;
     const facadeBottom = bodyH;
     const doorCenterX = Math.floor(bodyW / 2);
@@ -418,6 +415,7 @@ export class CourtyardArtGenerator {
           continue;
         }
 
+        // Bottom plinth & steps along lower edge
         if (qy >= facadeBottom - 6 && Math.abs(qx - doorCenterX) <= 18) {
           const isLowerStep = qy >= facadeBottom - 3;
           data[idx] = isLowerStep ? 204 : 242;
@@ -500,10 +498,6 @@ export class CourtyardArtGenerator {
     return key;
   }
 
-  /**
-   * Generates a crisp pixel-RPG interior room with solid opaque woven carpets,
-   * thick 2.5D walls with front molding/trim, clear aisles, and grounded props.
-   */
   public static generateInteriorRoomTexture(
     scene: Phaser.Scene,
     roomId: Exclude<RoomId, 'courtyard'>,
@@ -513,7 +507,7 @@ export class CourtyardArtGenerator {
     exitX: number,
     exitY: number
   ): string {
-    const key = `mp_room_rpg_v8_${roomId}_${roomW}x${roomH}`;
+    const key = `mp_room_rpg_v9_${roomId}_${roomW}x${roomH}`;
     if (scene.textures.exists(key)) return key;
 
     const g = scene.make.graphics({ x: 0, y: 0 }, false);
