@@ -73,7 +73,7 @@ export function createCourtyardLayout(): WorldLayoutData {
   const kaabaW = 128;
   const kaabaH = 112;
   const kaabaX = Math.floor(worldWidth / 2 - kaabaW / 2);
-  const kaabaY = 376;
+  const kaabaY = 420;
 
   const hijrX = kaabaX - 24;
   const hijrY = kaabaY + 14;
@@ -110,10 +110,10 @@ export function createCourtyardLayout(): WorldLayoutData {
       w: maqamW,
       h: maqamH
     },
-    { id: 'wall_top', kind: 'arcade_wall', x: 0, y: 0, w: worldWidth, h: 68 },
-    { id: 'wall_bottom', kind: 'arcade_wall', x: 0, y: worldHeight - 68, w: worldWidth, h: 68 },
-    { id: 'wall_left', kind: 'arcade_wall', x: 0, y: 68, w: 68, h: worldHeight - 136 },
-    { id: 'wall_right', kind: 'arcade_wall', x: worldWidth - 68, y: 68, w: 68, h: worldHeight - 136 }
+    { id: 'wall_top', kind: 'arcade_wall', x: 0, y: 0, w: worldWidth, h: 64 },
+    { id: 'wall_bottom', kind: 'arcade_wall', x: 0, y: worldHeight - 64, w: worldWidth, h: 64 },
+    { id: 'wall_left', kind: 'arcade_wall', x: 0, y: 64, w: 64, h: worldHeight - 128 },
+    { id: 'wall_right', kind: 'arcade_wall', x: worldWidth - 64, y: 64, w: 64, h: worldHeight - 128 }
   ];
 
   for (const bldg of CORNER_BUILDINGS) {
@@ -127,15 +127,24 @@ export function createCourtyardLayout(): WorldLayoutData {
     });
   }
 
+  // Stepped/octagonal-feel gallery piers that open up the central Mataf plaza
+  // like the wide rounded/polygonal courtyard in the reference photos
   for (let i = 0; i < 4; i++) {
     const cx = 336 + i * 136;
-    obstacles.push({ id: `col_t_${i}`, kind: 'column', x: cx, y: 112, w: 22, h: 22 });
-    obstacles.push({ id: `col_b_${i}`, kind: 'column', x: cx, y: worldHeight - 134, w: 22, h: 22 });
+    const isOuter = i === 0 || i === 3;
+    const topY = isOuter ? 128 : 96;
+    const botY = isOuter ? worldHeight - 150 : worldHeight - 118;
+    obstacles.push({ id: `col_t_${i}`, kind: 'column', x: cx, y: topY, w: 22, h: 22 });
+    obstacles.push({ id: `col_b_${i}`, kind: 'column', x: cx, y: botY, w: 22, h: 22 });
   }
+
   for (let j = 0; j < 3; j++) {
-    const cy = 340 + j * 140;
-    obstacles.push({ id: `col_l_${j}`, kind: 'column', x: 112, y: cy, w: 22, h: 22 });
-    obstacles.push({ id: `col_r_${j}`, kind: 'column', x: worldWidth - 134, y: cy, w: 22, h: 22 });
+    const cy = 360 + j * 140;
+    const isMiddle = j === 1;
+    const leftX = isMiddle ? 96 : 128;
+    const rightX = isMiddle ? worldWidth - 118 : worldWidth - 150;
+    obstacles.push({ id: `col_l_${j}`, kind: 'column', x: leftX, y: cy, w: 22, h: 22 });
+    obstacles.push({ id: `col_r_${j}`, kind: 'column', x: rightX, y: cy, w: 22, h: 22 });
   }
 
   const { gridCols, gridRows, walkableGrid } = buildWalkableGrid(
@@ -155,7 +164,7 @@ export function createCourtyardLayout(): WorldLayoutData {
     obstacles,
     buildings: CORNER_BUILDINGS,
     spawnX: Math.floor(worldWidth / 2),
-    spawnY: 745
+    spawnY: 770
   };
 }
 
@@ -172,7 +181,6 @@ export function createInteriorLayout(roomId: Exclude<RoomId, 'courtyard'>): Worl
     { id: 'room_right', kind: 'interior_wall', x: worldWidth - wallT, y: 0, w: wallT, h: worldHeight }
   ];
 
-  // Interactive study stations
   for (const st of INTERIOR_STATIONS[roomId]) {
     obstacles.push({
       id: st.id,
@@ -184,9 +192,7 @@ export function createInteriorLayout(roomId: Exclude<RoomId, 'courtyard'>): Worl
     });
   }
 
-  // Room-specific non-interactive furniture collision footprints
   if (roomId === 'quran_center') {
-    // Low wooden rahle reading benches along left and right sides
     obstacles.push(
       { id: 'qc_bench_l1', kind: 'interior_prop', x: 96, y: 276, w: 84, h: 24 },
       { id: 'qc_bench_l2', kind: 'interior_prop', x: 96, y: 348, w: 84, h: 24 },
@@ -194,20 +200,17 @@ export function createInteriorLayout(roomId: Exclude<RoomId, 'courtyard'>): Worl
       { id: 'qc_bench_r2', kind: 'interior_prop', x: 588, y: 348, w: 84, h: 24 }
     );
   } else if (roomId === 'library') {
-    // Freestanding double-sided bookshelves and central reading table
     obstacles.push(
       { id: 'lib_shelf_l', kind: 'interior_prop', x: 96, y: 288, w: 120, h: 28 },
       { id: 'lib_shelf_r', kind: 'interior_prop', x: 552, y: 288, w: 120, h: 28 },
       { id: 'lib_table_mid', kind: 'interior_prop', x: 324, y: 292, w: 120, h: 48 }
     );
   } else if (roomId === 'prayer_hall') {
-    // Inner hall pillars framing the prayer carpet rows
     obstacles.push(
       { id: 'ph_col_l', kind: 'interior_prop', x: 144, y: 288, w: 24, h: 24 },
       { id: 'ph_col_r', kind: 'interior_prop', x: 600, y: 288, w: 24, h: 24 }
     );
   } else if (roomId === 'history_hall') {
-    // Glass-topped museum display cases along the gallery
     obstacles.push(
       { id: 'hh_case_l1', kind: 'interior_prop', x: 108, y: 288, w: 72, h: 36 },
       { id: 'hh_case_r1', kind: 'interior_prop', x: 588, y: 288, w: 72, h: 36 },
