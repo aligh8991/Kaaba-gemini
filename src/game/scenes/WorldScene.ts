@@ -193,7 +193,7 @@ export class WorldScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
 
     this.npcSystem = new RoamingNpcSystem(this, this.layout);
-    this.npcSystem.spawnCrowd(roomId === 'courtyard' ? 22 : 6, this.worldContainer);
+    this.npcSystem.spawnCrowd(roomId === 'courtyard' ? 24 : 6, this.worldContainer);
 
     this.applyLighting();
   }
@@ -219,7 +219,7 @@ export class WorldScene extends Phaser.Scene {
         this.createWarmPoolGraphics(
           kaabaObs.x + kaabaObs.w / 2,
           kaabaObs.y + kaabaObs.h / 2,
-          155
+          160
         )
       );
     }
@@ -261,8 +261,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * Builds continuous arched gallery arcades around the courtyard perimeter,
-   * matching the multi-arch gallery rhythm seen around the Haram courtyard.
+   * Builds continuous arched gallery arcades around the stepped/polygonal
+   * courtyard perimeter plus minaret towers along the upper gallery like the reference photos.
    */
   private buildColonnadePorticoes(): void {
     if (!this.worldContainer) return;
@@ -288,7 +288,6 @@ export class WorldScene extends Phaser.Scene {
       g.fillStyle(0x362a1d, 0.22);
       g.fillRect(x1 + 2, y + 4, spanW, h);
 
-      // Upper gallery frieze + cream stone lintel + gold trim
       g.fillStyle(0x233552, 1);
       g.fillRect(x1, y, spanW, 5);
       g.fillStyle(0xf2e7d0, 1);
@@ -297,7 +296,6 @@ export class WorldScene extends Phaser.Scene {
       g.fillRect(x1, y + 4, spanW, 1);
       g.fillRect(x1, y + h - 2, spanW, 2);
 
-      // Arched bays along the gallery
       const bayW = spanW / archCount;
       for (let i = 0; i < archCount; i++) {
         const bx = x1 + i * bayW;
@@ -383,6 +381,17 @@ export class WorldScene extends Phaser.Scene {
       );
     }
 
+    // Minaret landmarks along the upper arcade wall echoing the reference photos
+    for (const mx of [430, 690]) {
+      g.fillStyle(0xe8dac2, 1);
+      g.fillRect(mx - 6, 12, 12, 50);
+      g.fillStyle(0xd4af37, 1);
+      g.fillRect(mx - 8, 28, 16, 3);
+      g.fillRect(mx - 8, 44, 16, 3);
+      g.fillStyle(0x233552, 1);
+      g.fillRect(mx - 5, 6, 10, 6);
+    }
+
     this.worldContainer.add(g);
   }
 
@@ -391,7 +400,7 @@ export class WorldScene extends Phaser.Scene {
 
     const kaabaObs = this.layout.obstacles.find((o) => o.kind === 'kaaba');
     const kaabaCx = kaabaObs ? kaabaObs.x + kaabaObs.w / 2 : this.layout.worldWidth / 2;
-    const kaabaCy = kaabaObs ? kaabaObs.y + kaabaObs.h / 2 : 432;
+    const kaabaCy = kaabaObs ? kaabaObs.y + kaabaObs.h / 2 : 476;
     const kaabaW = kaabaObs ? kaabaObs.w : 128;
     const kaabaH = kaabaObs ? kaabaObs.h : 112;
 
@@ -483,7 +492,6 @@ export class WorldScene extends Phaser.Scene {
           .setDepth(3)
       );
 
-      // Subtle door threshold indicator ring so the entrance door is unmistakable
       const doorIndicator = this.add.graphics().setDepth(3);
       doorIndicator.lineStyle(1.5, 0xfacc15, 0.85);
       doorIndicator.strokeRoundedRect(bldg.doorX - 16, bldg.doorY - 8, 32, 16, 4);
