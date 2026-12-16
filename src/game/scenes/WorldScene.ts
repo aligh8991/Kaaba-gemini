@@ -260,6 +260,133 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Draws connected horizontal & vertical colonnade arches/porticoes linking the
+   * column piers so the courtyard perimeter reads as architectural arcades.
+   */
+  private buildColonnadePorticoes(): void {
+    if (!this.worldContainer) return;
+
+    const cols = this.layout.obstacles.filter((o) => o.kind === 'column');
+    const topCols = cols.filter((c) => c.y < 200).sort((a, b) => a.x - b.x);
+    const botCols = cols.filter((c) => c.y > 800).sort((a, b) => a.x - b.x);
+    const leftCols = cols.filter((c) => c.x < 200).sort((a, b) => a.y - b.y);
+    const rightCols = cols.filter((c) => c.x > 800).sort((a, b) => a.y - b.y);
+
+    const g = this.add.graphics().setDepth(2);
+
+    const drawHorizontalSpan = (
+      x1: number,
+      x2: number,
+      y: number,
+      h: number,
+      archCount: number
+    ) => {
+      const spanW = x2 - x1;
+      if (spanW <= 8) return;
+
+      // Grounded shadow under portico lintel
+      g.fillStyle(0x362a1d, 0.24);
+      g.fillRect(x1 + 2, y + 4, spanW, h);
+
+      // Upper architrave / lintel beam
+      g.fillStyle(0x233552, 1);
+      g.fillRect(x1, y, spanW, 6);
+      g.fillStyle(0xe8dac2, 1);
+      g.fillRect(x1, y + 6, spanW, h - 8);
+      g.fillStyle(0xd4af37, 1);
+      g.fillRect(x1, y, spanW, 1);
+      g.fillRect(x1, y + h - 2, spanW, 2);
+
+      // Arched bays along the span
+      const bayW = spanW / archCount;
+      for (let i = 0; i < archCount; i++) {
+        const bx = x1 + i * bayW;
+        const archW = Math.max(8, bayW - 6);
+        const archX = bx + (bayW - archW) / 2;
+        g.fillStyle(0x142033, 1);
+        g.fillRoundedRect(archX, y + 8, archW, Math.max(6, h - 11), 4);
+        g.lineStyle(1, 0xd4af37, 0.85);
+        g.strokeRoundedRect(archX, y + 8, archW, Math.max(6, h - 11), 4);
+      }
+    };
+
+    const drawVerticalSpan = (
+      x: number,
+      y1: number,
+      y2: number,
+      w: number,
+      archCount: number
+    ) => {
+      const spanH = y2 - y1;
+      if (spanH <= 8) return;
+
+      g.fillStyle(0x362a1d, 0.24);
+      g.fillRect(x + 3, y1 + 3, w, spanH);
+
+      g.fillStyle(0x233552, 1);
+      g.fillRect(x, y1, 6, spanH);
+      g.fillStyle(0xe8dac2, 1);
+      g.fillRect(x + 6, y1, w - 8, spanH);
+      g.fillStyle(0xd4af37, 1);
+      g.fillRect(x, y1, 1, spanH);
+      g.fillRect(x + w - 2, y1, 2, spanH);
+
+      const bayH = spanH / archCount;
+      for (let i = 0; i < archCount; i++) {
+        const by = y1 + i * bayH;
+        const archH = Math.max(8, bayH - 6);
+        const archY = by + (bayH - archH) / 2;
+        g.fillStyle(0x142033, 1);
+        g.fillRoundedRect(x + 8, archY, Math.max(6, w - 11), archH, 4);
+        g.lineStyle(1, 0xd4af37, 0.85);
+        g.strokeRoundedRect(x + 8, archY, Math.max(6, w - 11), archH, 4);
+      }
+    };
+
+    for (let i = 0; i < topCols.length - 1; i++) {
+      drawHorizontalSpan(
+        topCols[i].x + topCols[i].w,
+        topCols[i + 1].x,
+        topCols[i].y + 2,
+        18,
+        2
+      );
+    }
+
+    for (let i = 0; i < botCols.length - 1; i++) {
+      drawHorizontalSpan(
+        botCols[i].x + botCols[i].w,
+        botCols[i + 1].x,
+        botCols[i].y + 2,
+        18,
+        2
+      );
+    }
+
+    for (let j = 0; j < leftCols.length - 1; j++) {
+      drawVerticalSpan(
+        leftCols[j].x + 2,
+        leftCols[j].y + leftCols[j].h,
+        leftCols[j + 1].y,
+        18,
+        2
+      );
+    }
+
+    for (let j = 0; j < rightCols.length - 1; j++) {
+      drawVerticalSpan(
+        rightCols[j].x + 2,
+        rightCols[j].y + rightCols[j].h,
+        rightCols[j + 1].y,
+        18,
+        2
+      );
+    }
+
+    this.worldContainer.add(g);
+  }
+
   private buildCourtyardVisuals(locale: LocaleCode): void {
     if (!this.worldContainer) return;
 
@@ -280,6 +407,9 @@ export class WorldScene extends Phaser.Scene {
     );
     this.groundImage = this.add.image(0, 0, groundKey).setOrigin(0, 0).setDepth(0);
     this.worldContainer.add(this.groundImage);
+
+    // Connect perimeter piers into arcade porticoes
+    this.buildColonnadePorticoes();
 
     // Grounded courtyard lamp posts with base shadow, iron post, and warm lantern head
     for (const lamp of this.getCourtyardLampPositions()) {
@@ -330,7 +460,7 @@ export class WorldScene extends Phaser.Scene {
           g.lineStyle(1.5, 0xd4af37, 0.85);
           g.strokeRect(obs.x + 1, obs.y + 1, obs.w - 2, obs.h - 2);
         } else {
-          // Ground shadow + base + directional column shaft + capital
+          // Ground shadow + base + directional column pier + capital
           g.fillStyle(0x362a1d, 0.32);
           g.fillRect(obs.x + 3, obs.y + 4, obs.w, obs.h);
           g.fillStyle(0xb8a382, 1);
