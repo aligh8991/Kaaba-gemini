@@ -13,9 +13,9 @@ function clampRgb(r: number, g: number, b: number): RGB {
 
 export class CourtyardArtGenerator {
   /**
-   * Generates a bright, open cream-marble Mataf courtyard floor inspired by
-   * the wide marble plaza around the Kaaba, with subtle tile bevels, concentric
-   * Tawaf rings, and a clean alignment line from the Black Stone corner.
+   * Generates a bright cream-marble Mataf floor with subtle concentric Tawaf
+   * circulation rings, a soft polygonal plaza border echoing the aerial reference
+   * layout, and a golden Tawaf start line from the Black Stone corner.
    */
   public static generateCourtyardGround(
     scene: Phaser.Scene,
@@ -26,7 +26,7 @@ export class CourtyardArtGenerator {
     kaabaW = 128,
     kaabaH = 112
   ): string {
-    const key = 'mp_courtyard_px_v10';
+    const key = 'mp_courtyard_px_v11';
     if (scene.textures.exists(key)) return key;
 
     const canvasTex = scene.textures.createCanvas(key, worldWidth, worldHeight);
@@ -40,7 +40,7 @@ export class CourtyardArtGenerator {
 
     const pxStep = 2;
     const slab = 24;
-    const rings = [126, 192, 258, 324];
+    const rings = [118, 176, 234, 292, 350];
     const blackStoneX = kaabaCenterX + Math.floor(kaabaW / 2) - 10;
     const blackStoneY = kaabaCenterY + Math.floor(kaabaH / 2) - 10;
 
@@ -56,17 +56,32 @@ export class CourtyardArtGenerator {
         const localX = qx % slab;
         const parity = (slabX + slabY) % 2 === 0;
 
-        // Bright off-white/warm cream Mataf marble matching reference plaza
-        let [r, g, b]: RGB = parity ? [246, 237, 219] : [238, 227, 206];
+        // Wide polygonal/octagonal plaza mask matching the reference courtyard shape
+        const dxCenter = Math.abs(qx - worldWidth / 2);
+        const dyCenter = Math.abs(qy - worldHeight / 2);
+        const octDist = Math.max(dxCenter, dyCenter, (dxCenter + dyCenter) * 0.72);
+        const inOuterGalleryRing = octDist > 420;
 
-        // Top-left warm sunlit bevel vs bottom-right cool-shifted mortar seam
+        let [r, g, b]: RGB = inOuterGalleryRing
+          ? parity
+            ? [230, 217, 193]
+            : [221, 207, 182]
+          : parity
+            ? [247, 239, 223]
+            : [240, 230, 211];
+
         if (localX < pxStep || localY < pxStep) {
-          [r, g, b] = clampRgb(r + 7, g + 7, b + 6);
+          [r, g, b] = clampRgb(r + 6, g + 6, b + 5);
         } else if (localX >= slab - pxStep || localY >= slab - pxStep) {
-          [r, g, b] = clampRgb(r - 18, g - 19, b - 17);
+          [r, g, b] = clampRgb(r - 16, g - 17, b - 15);
         }
 
-        // Tawaf start alignment line radiating from Black Stone corner
+        // Subtle polygonal gallery step line around the plaza
+        if (Math.abs(octDist - 420) < 2) {
+          [r, g, b] = [196, 168, 112];
+        }
+
+        // Tawaf start alignment line from Black Stone corner
         const vx = qx - blackStoneX;
         const vy = qy - blackStoneY;
         const diagDist = Math.hypot(vx, vy);
@@ -74,7 +89,7 @@ export class CourtyardArtGenerator {
           vx > 0 &&
           vy > 0 &&
           diagDist > 12 &&
-          diagDist < 340 &&
+          diagDist < 360 &&
           Math.abs(vx - vy) < 2.2
         ) {
           [r, g, b] = [184, 134, 34];
@@ -87,7 +102,7 @@ export class CourtyardArtGenerator {
           if (Math.abs(dist - rad) < 1.5) {
             const angle = Math.atan2(dyK, dxK);
             if (Math.sin(angle * 48) > -0.35) {
-              [r, g, b] = [196, 150, 58];
+              [r, g, b] = [198, 152, 60];
             }
           }
         }
@@ -105,27 +120,18 @@ export class CourtyardArtGenerator {
     return key;
   }
 
-  /**
-   * Generates a crisp 3/4 pixel-art Kaaba with authentic proportions:
-   * - Top roof cap + projecting gold Meezab al-Rahmah spout
-   * - Tall front Kiswah wall with prominent upper gold Hizam band,
-   *   ornate gold Sitara curtain & door, vertical gold embroidery motifs,
-   *   and Black Stone corner
-   * - Bottom Shadhrawan marble plinth & wheeled stairway
-   */
   public static generateKaabaTexture(
     scene: Phaser.Scene,
     width = 128,
     height = 112
   ): string {
-    const key = `mp_kaaba_px_v10_${width}x${height}`;
+    const key = `mp_kaaba_px_v11_${width}x${height}`;
     if (scene.textures.exists(key)) return key;
 
     const gw = 64;
     const gh = 56;
     const grid = scene.make.graphics({ x: 0, y: 0 }, false);
 
-    // 1. Grounded bottom-right shadow
     grid.fillStyle(0x2e2318, 0.34);
     grid.fillRect(7, 10, 52, 43);
 
@@ -138,13 +144,11 @@ export class CourtyardArtGenerator {
     const baseY = wallY + wallH;
     const baseH = 3;
 
-    // 2. Meezab al-Rahmah (gold rainwater spout)
     grid.fillStyle(0x92400e, 1);
     grid.fillRect(1, roofTopY + 4, 5, 3);
     grid.fillStyle(0xfacc15, 1);
     grid.fillRect(1, roofTopY + 3, 5, 2);
 
-    // 3. Top roof plane
     grid.fillStyle(0x1f2536, 1);
     grid.fillRect(kx, roofTopY, kw, roofH);
     grid.fillStyle(0x111521, 1);
@@ -153,7 +157,6 @@ export class CourtyardArtGenerator {
     grid.fillRect(kx, roofTopY, kw, 1);
     grid.fillRect(kx, roofTopY, 1, roofH);
 
-    // 4. Tall front Kiswah wall
     grid.fillStyle(0x151822, 1);
     grid.fillRect(kx, wallY, kw, wallH);
     grid.fillStyle(0x0b0d14, 1);
@@ -163,7 +166,6 @@ export class CourtyardArtGenerator {
     grid.fillStyle(0x05060a, 1);
     grid.fillRect(kx + kw - 1, wallY, 1, wallH);
 
-    // 5. Prominent gold Hizam calligraphy band high on the front Kiswah wall
     const bandY = wallY + 3;
     grid.fillStyle(0xfef08a, 1);
     grid.fillRect(kx + 1, bandY, kw - 2, 1);
@@ -176,7 +178,6 @@ export class CourtyardArtGenerator {
       grid.fillRect(cx, bandY + 2, 2, 3);
     }
 
-    // 6. Ornate gold Sitara & Bab al-Kaaba door panel
     const sitaraX = kx + 25;
     const sitaraY = wallY + 9;
     const sitaraW = 16;
@@ -189,11 +190,9 @@ export class CourtyardArtGenerator {
     grid.fillRect(sitaraX, sitaraY, 2, sitaraH);
     grid.fillRect(sitaraX + sitaraW - 2, sitaraY, 2, sitaraH);
 
-    // Gold embroidered cartouches on Sitara
     grid.fillStyle(0xfacc15, 1);
     grid.fillRect(sitaraX + 3, sitaraY + 3, sitaraW - 6, 3);
 
-    // Golden door
     const doorX = sitaraX + 5;
     const doorY = sitaraY + 7;
     const doorW = 6;
@@ -206,13 +205,11 @@ export class CourtyardArtGenerator {
     grid.fillRect(doorX + 2, doorY + 3, 2, 3);
     grid.fillRect(doorX + 2, doorY + 8, 2, 3);
 
-    // Vertical gold embroidery emblems along left of Sitara
     grid.fillStyle(0xfacc15, 1);
     for (let ey = sitaraY + 2; ey < sitaraY + sitaraH - 2; ey += 4) {
       grid.fillRect(sitaraX - 3, ey, 2, 2);
     }
 
-    // 7. Black Stone corner detail
     const bsX = kx + kw - 2;
     const bsY = baseY - 7;
     grid.fillStyle(0xe2e8f0, 1);
@@ -220,7 +217,6 @@ export class CourtyardArtGenerator {
     grid.fillStyle(0x18181b, 1);
     grid.fillRect(bsX, bsY + 1, 1, 3);
 
-    // 8. Shadhrawan marble plinth base along bottom edge
     grid.fillStyle(0xf5efe2, 1);
     grid.fillRect(kx - 1, baseY, kw + 2, 1);
     grid.fillStyle(0xd8ccb6, 1);
@@ -228,7 +224,6 @@ export class CourtyardArtGenerator {
     grid.fillStyle(0x96866c, 1);
     grid.fillRect(kx - 1, baseY + 2, kw + 2, 1);
 
-    // 9. Wheeled stairway at base below the door
     const stairX = doorX - 2;
     const stairY = baseY + baseH - 1;
     grid.fillStyle(0xd4af37, 1);
@@ -262,7 +257,7 @@ export class CourtyardArtGenerator {
     width = 22,
     height = 84
   ): string {
-    const key = `mp_hijr_px_v10_${width}x${height}`;
+    const key = `mp_hijr_px_v11_${width}x${height}`;
     if (scene.textures.exists(key)) return key;
 
     const g = scene.make.graphics({ x: 0, y: 0 }, false);
@@ -294,7 +289,7 @@ export class CourtyardArtGenerator {
     width = 24,
     height = 26
   ): string {
-    const key = `mp_maqam_px_v10_${width}x${height}`;
+    const key = `mp_maqam_px_v11_${width}x${height}`;
     if (scene.textures.exists(key)) return key;
 
     const g = scene.make.graphics({ x: 0, y: 0 }, false);
@@ -321,16 +316,11 @@ export class CourtyardArtGenerator {
     return key;
   }
 
-  /**
-   * Generates a corner station building with a distinct dome/roof cap,
-   * cream-and-gold Islamic facade, prominent arched entrance doorway,
-   * warm entrance threshold mat, and grounded shadow.
-   */
   public static generateCornerBuildingTexture(
     scene: Phaser.Scene,
     bldg: CornerBuildingDef
   ): string {
-    const key = `mp_bldg_25d_v10_${bldg.id}_${bldg.w}x${bldg.h}`;
+    const key = `mp_bldg_25d_v11_${bldg.id}_${bldg.w}x${bldg.h}`;
     if (scene.textures.exists(key)) return key;
 
     const themeByRoom: Record<
@@ -417,7 +407,6 @@ export class CourtyardArtGenerator {
         const qx = Math.floor(x / pxStep) * pxStep;
         const idx = (y * bldg.w + x) * 4;
 
-        // Grounded shadow
         if (qx >= 8 && qy >= 10 && (qx >= bodyW || qy >= bodyH)) {
           data[idx] = 46;
           data[idx + 1] = 37;
@@ -431,7 +420,6 @@ export class CourtyardArtGenerator {
           continue;
         }
 
-        // Welcome threshold mat & steps in front of station door
         if (qy >= facadeBottom - 6 && Math.abs(qx - doorCenterX) <= 18) {
           if (qy >= facadeBottom - 4 && Math.abs(qx - doorCenterX) <= 12) {
             data[idx] = theme.doorMat[0];
@@ -448,7 +436,6 @@ export class CourtyardArtGenerator {
           continue;
         }
 
-        // Front facade wall + clear entrance doorway
         if (qy >= facadeTop) {
           const isRightSide = qx > bodyW * 0.65;
           let [r, g, b] = isRightSide ? theme.facadeShade : theme.facadeLit;
@@ -457,7 +444,6 @@ export class CourtyardArtGenerator {
             [r, g, b] = clampRgb(r - 22, g - 23, b - 18);
           }
 
-          // Prominent arched entrance doorway
           const dxDoor = Math.abs(qx - doorCenterX);
           const dyDoor = qy - (facadeTop + 6);
           if (dxDoor <= 12 && qy >= facadeTop + 6 && qy < facadeBottom - 5) {
@@ -467,7 +453,6 @@ export class CourtyardArtGenerator {
               if (dxDoor >= 10 || qy === facadeTop + 6) {
                 [r, g, b] = qx <= doorCenterX ? theme.trimLit : theme.trimShade;
               } else {
-                // Recessed dark portal with warm interior glow at bottom
                 const glow = qy > facadeBottom - 11;
                 r = glow ? 234 : 30;
                 g = glow ? 179 : 22;
@@ -475,7 +460,6 @@ export class CourtyardArtGenerator {
               }
             }
           } else {
-            // Side arched windows
             for (const wx of [doorCenterX - 44, doorCenterX + 44]) {
               if (
                 wx > 12 &&
@@ -502,7 +486,6 @@ export class CourtyardArtGenerator {
           continue;
         }
 
-        // Roof & central dome accent
         const dxDome = Math.abs(qx - doorCenterX);
         const dyDome = qy - (roofH - 7);
         const inDome = dxDome <= 12 && qy >= 3 && dxDome * dxDome + dyDome * dyDome <= 120;
@@ -537,7 +520,7 @@ export class CourtyardArtGenerator {
     exitX: number,
     exitY: number
   ): string {
-    const key = `mp_room_rpg_v10_${roomId}_${roomW}x${roomH}`;
+    const key = `mp_room_rpg_v11_${roomId}_${roomW}x${roomH}`;
     if (scene.textures.exists(key)) return key;
 
     const g = scene.make.graphics({ x: 0, y: 0 }, false);
